@@ -18,7 +18,7 @@ const objectId=(value:unknown):string|null=>{const id=typeof value==='string'?va
 const cents=(value:unknown):number|null=>typeof value==='number'&&Number.isSafeInteger(value)&&value>=0?value:null;
 const currency=(value:unknown)=>typeof value==='string'&&/^[a-z]{3}$/.test(value)?value:'';
 function payment(id:string){return one(`SELECT * FROM ${paymentTable()} WHERE id=? AND provider='stripe'`,id);}
-function matchesCase(p:Row,c:Row){return p.currency===c.currency&&cents(c.amount_cents)!==null&&c.amount_cents<=p.amount_cents;}
+function matchesCase(p:Row,c:Row){return p.currency===c.currency&&cents(c.amount_cents)!==null&&(c.kind==='dispute'||c.amount_cents<=p.amount_cents);}
 function referencesAgree(link:Row,c:Row){return(!link.payment_intent||!c.payment_intent||link.payment_intent===c.payment_intent)&&(!link.charge_id||!c.charge_id||link.charge_id===c.charge_id);}
 
 /** Synchronous and composable with an existing settlement transaction; no nested BEGIN. */
@@ -54,10 +54,10 @@ function cashRemaining(c:Row){
   if(c.kind==='dispute'&&c.provider_status==='won')return 0;
   if(!c.payment_id)return c.amount_cents;
   const p=payment(c.payment_id);if(!p)return c.amount_cents;
-  if(p.kind==='activation'&&c.pass_revoked)return 0;
+  if(p.kind==='activation'&&c.pass_revoked&&c.decision!=='platform_loss')return 0;
   const others=one('SELECT COALESCE(SUM(wallet_debit_cents+platform_loss_cents),0) AS n FROM payment_risk_cases WHERE table_group=? AND livemode=? AND payment_id=? AND id<>?',c.table_group,c.livemode,c.payment_id,c.id)!.n;
   const principal=p.kind==='funding'?fundingCreditForPayment(p,c.table_group).amountCents:p.amount_cents;
-  const exposure=p.kind==='funding'&&p.currency==='hkd'?wechatRefundUsdCents(c.amount_cents,p.amount_cents,principal):c.amount_cents;
+  const exposure=p.kind==='funding'&&p.currency==='hkd'?wechatRefundUsdCents(Math.min(c.amount_cents,p.amount_cents),p.amount_cents,principal):c.amount_cents;
   return Math.max(0,Math.min(exposure,Math.max(0,principal-others))-c.wallet_debit_cents-c.platform_loss_cents);
 }
 function giftAllocation(c:Row){return one<{bonus_debit_cents:number;bonus_loss_cents:number}>('SELECT bonus_debit_cents,bonus_loss_cents FROM funding_bonus_review_allocations WHERE case_id=?',c.id)||{bonus_debit_cents:0,bonus_loss_cents:0};}
@@ -103,7 +103,7 @@ export function processRiskEvent(event:PaymentRiskEvent):{handled:boolean;ignore
       const state=terminalConflict?'conflicting':newer?snapshot.provider_status:c.provider_status;
       const gift=giftAllocation(c);
       const needsReturn=state==='won'&&c.provider_status!=='won'&&(c.wallet_debit_cents>0||c.platform_loss_cents>0||c.pass_revoked||gift.bonus_debit_cents>0||gift.bonus_loss_cents>0);
-      const reopen=c.status==='resolved'&&(increased||needsReturn||terminalConflict||newer&&state==='lost'&&c.decision==='provider_reversed');
+      const reopen=c.status==='resolved'&&(increased||needsReturn||terminalConflict||newer&&state!=='won'&&c.decision==='provider_reversed');
       const canAttach=p&&matchesCase(p,{...c,amount_cents:Math.max(c.amount_cents,snapshot.amount_cents),currency:c.currency||snapshot.currency})&&referencesAgree(c,snapshot);
       run(`UPDATE payment_risk_cases SET payment_intent=COALESCE(payment_intent,?),charge_id=COALESCE(charge_id,?),payment_id=COALESCE(payment_id,?),user_id=COALESCE(user_id,?),amount_cents=MAX(amount_cents,?),currency=CASE WHEN currency='' THEN ? ELSE currency END,provider_status=?,provider_updated_at=MAX(provider_updated_at,?),status=?,updated_at=datetime('now'),resolved_at=CASE WHEN ? THEN NULL ELSE resolved_at END WHERE id=?`,snapshot.payment_intent,snapshot.charge_id,canAttach?p.id:null,canAttach?p.user_id:null,snapshot.amount_cents,snapshot.currency,state,snapshot.provider_updated_at,reopen?'open':c.status,reopen?1:0,c.id);
     }else{
@@ -116,6 +116,12 @@ export function processRiskEvent(event:PaymentRiskEvent):{handled:boolean;ignore
 
 export function paymentAccountReview(userId:string){const p=partition();return!!one("SELECT 1 FROM payment_risk_cases WHERE table_group=? AND livemode=? AND user_id=? AND status='open' LIMIT 1",p.group,p.live,userId);}
 export function assertPaymentAccountClear(userId:string){assert(!paymentAccountReview(userId),423,'PAYMENT_REVIEW_REQUIRED','Your payment account is on hold for review. Contact support before adding funds, purchasing or publishing.');}
+/** Shared media and published series span test/live modes, so an open live risk
+ * hold always blocks content mutations even while STRIPE_TEST_MODE=true. */
+export function assertContentPaymentClear(userId:string){
+  assertPaymentAccountClear(userId);
+  assert(!one("SELECT 1 FROM payment_risk_cases WHERE table_group='default' AND livemode=1 AND user_id=? AND status='open' LIMIT 1",userId),423,'PAYMENT_REVIEW_REQUIRED','Your payment account is on hold for review. Contact support before adding funds, purchasing or publishing.');
+}
 export function assertPaymentPayoutsClear(){const p=partition();assert(!one("SELECT 1 FROM payment_risk_cases WHERE table_group=? AND livemode=? AND status='open' LIMIT 1",p.group,p.live),423,'PAYMENT_REVIEW_REQUIRED','Creator payouts are paused while payment reviews remain unresolved.');}
 
 export interface PaymentReviewCase extends Row {id:string;status:'open'|'resolved';mode:'test'|'live';payment_id:string|null;user_id:string|null;payment_kind:'funding'|'activation'|null;remaining_cents:number;mapped:boolean;provider_reversed_available:boolean;alreadyResolved?:boolean}
@@ -161,7 +167,9 @@ export function resolvePaymentReview(id:string,actorId:string,input:PaymentRevie
         if(bonusDebit||bonusLoss)run('INSERT INTO funding_bonus_review_allocations (case_id,bonus_debit_cents,bonus_loss_cents) VALUES (?,?,?) ON CONFLICT(case_id) DO UPDATE SET bonus_debit_cents=bonus_debit_cents+excluded.bonus_debit_cents,bonus_loss_cents=bonus_loss_cents+excluded.bonus_loss_cents',id,bonusDebit,bonusLoss);
       }else{
         assert(p.kind==='activation'&&p.currency==='hkd'&&debit===0,400,'INVALID_AMOUNT','Dramio Pass reviews cannot debit the USD wallet.');
-        run(`UPDATE ${accountTable()} SET publisher_active=0 WHERE ${accountIdColumn()}=?`,c.user_id);if(!usingTestPaymentState())run("UPDATE users SET role=CASE WHEN role='admin' THEN 'admin' ELSE 'viewer' END WHERE id=?",c.user_id);passDelta=-1;lossDelta=input.decision==='platform_loss'?due:0;cashLoss=lossDelta;
+        const hasOtherActivePass=!!one(`SELECT 1 FROM ${paymentTable()} p2 WHERE p2.user_id=? AND p2.kind='activation' AND p2.status='paid' AND p2.id<>? AND NOT EXISTS(SELECT 1 FROM payment_risk_cases r WHERE r.table_group=? AND r.livemode=? AND r.payment_id=p2.id AND r.pass_revoked=1) LIMIT 1`,c.user_id,p.id,part.group,part.live);
+        if(!hasOtherActivePass){run(`UPDATE ${accountTable()} SET publisher_active=0 WHERE ${accountIdColumn()}=?`,c.user_id);if(!usingTestPaymentState())run("UPDATE users SET role=CASE WHEN role='admin' THEN 'admin' ELSE 'viewer' END WHERE id=?",c.user_id);}
+        passDelta=c.pass_revoked?0:-1;lossDelta=input.decision==='platform_loss'?due:0;cashLoss=lossDelta;
       }
       run('UPDATE payment_risk_cases SET wallet_debit_cents=wallet_debit_cents+?,platform_loss_cents=platform_loss_cents+?,pass_revoked=MAX(pass_revoked,?) WHERE id=?',cashDebit,cashLoss,passDelta===-1?1:0,id);
     }

@@ -174,11 +174,14 @@ export function registerTestPayoutWebhook(app:Express){
     assertTestObject(delivery.livemode);
     if(!delivery.account||!['account.updated','payout.created','payout.updated','payout.paid','payout.failed','payout.canceled'].includes(delivery.type)){res.json({received:true,ignored:true});return;}
     if(one('SELECT 1 FROM admin_test_payout_receipts WHERE event_id=?',delivery.id)){res.json({received:true});return;}
-    const requests=all<Row>("SELECT * FROM admin_test_withdrawals WHERE platform_id=? AND connected_account_id=? AND transfer_id IS NOT NULL AND status<>'rejected' ORDER BY rowid DESC LIMIT 100",TEST_PAYOUT_PLATFORM,delivery.account);
+    const requests=all<Row>("SELECT * FROM admin_test_withdrawals WHERE platform_id=? AND connected_account_id=? AND transfer_id IS NOT NULL AND status IN ('transferred','payout_pending') ORDER BY rowid DESC LIMIT 50",TEST_PAYOUT_PLATFORM,delivery.account);
+    const hasAnyRow=requests.length>0||!!one('SELECT 1 FROM admin_test_withdrawals WHERE platform_id=? AND connected_account_id=? LIMIT 1',TEST_PAYOUT_PLATFORM,delivery.account);
     if(requests.length){
       const setup=await context(delivery.account,false);
-      for(const r of requests)await existingPayout(setup.stripe,r);
-    }else if(delivery.account!==config.testPayoutAccount){res.json({received:true,ignored:true});return;}
+      for(const r of requests){
+        try{await existingPayout(setup.stripe,r);}catch(error){run("UPDATE admin_test_withdrawals SET error_code=?,updated_at=datetime('now') WHERE id=?",error instanceof AppError?error.code:'TEST_PAYOUT_PROVIDER_UNAVAILABLE',r.id);}
+      }
+    }else if(!hasAnyRow&&delivery.account!==config.testPayoutAccount){res.json({received:true,ignored:true});return;}
     run('INSERT OR IGNORE INTO admin_test_payout_receipts (event_id,connected_account_id,event_type) VALUES (?,?,?)',delivery.id,delivery.account,delivery.type);
     res.json({received:true});
   });

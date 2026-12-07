@@ -36,12 +36,13 @@ export async function probeVideo(file: string,maxSeconds:number|null=MAX_EPISODE
   return { duration, width: video.width, height: video.height };
 }
 export async function prepareVideo(input: string,maxSeconds:number|null=MAX_EPISODE_SECONDS) { return withVideoSlot(async()=>{
-  const info = await probeVideo(input,maxSeconds); const output = path.join(config.dataDir, 'tmp', `${crypto.randomUUID()}.mp4`);
+  await probeVideo(input,maxSeconds); const output = path.join(config.dataDir, 'tmp', `${crypto.randomUUID()}.mp4`);
   try {
     await exec(config.ffmpeg, ['-nostdin', '-y','-protocol_whitelist','file,pipe','-format_whitelist','mov,matroska,webm','-threads','2', '-i', input, '-map', '0:v:0', '-map', '0:a:0?','-map_metadata','-1', '-vf', "scale='min(1280,iw)':'min(1280,ih)':force_original_aspect_ratio=decrease:force_divisible_by=2", '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '25', '-maxrate', '2400k', '-bufsize', '4800k', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', '96k', '-movflags', '+faststart', '-threads', '2', '-metadata', 'comment=', output], { timeout: 180000, maxBuffer: 2 * 1024 * 1024 });
     const bytes=(await fs.stat(output)).size;
     assert(bytes<=MAX_EPISODE_BYTES,413,'FILE_TOO_LARGE',`Episodes must be ${MAX_EPISODE_BYTES/1024**2} MiB or less after processing.`);
-    return { path: output, duration: info.duration, bytes };
+    const verified=await probeVideo(output,maxSeconds);
+    return { path: output, duration: verified.duration, bytes };
   } catch (error) { await fs.rm(output, { force: true }); throw error; }
 });}
 export async function prepareCover(input: string) {

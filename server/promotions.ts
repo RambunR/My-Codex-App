@@ -11,7 +11,6 @@ export interface PromotionInput {code:string;enabled:boolean;discount_type:'amou
 export interface ManagedPromotionQuote extends PassPromotionQuote {id:string;discount_type:'amount'|'percent';discount_value:number}
 const testing=()=>verifiedStripeEventContext()?.testState??config.stripeTestMode;
 const mode=()=>testing()?'test':'default';
-const table=()=>testing()?'test_payments':'payments';
 function requireAdministrator(id:string){assert(one("SELECT 1 FROM users WHERE id=? AND role='admin'",id),403,'FORBIDDEN','Administrator access required.');}
 export function discountedAmount(type:string,value:number){
   if(type==='amount'&&Number.isSafeInteger(value)&&value>0&&value<=ACTIVATION_HKD_CENTS-MIN_PASS_HKD_CENTS)return ACTIVATION_HKD_CENTS-value;
@@ -35,8 +34,9 @@ export function initializePromotions(){
     run('INSERT INTO managed_pass_promotion_init (id) VALUES (1)');
   });
 }
-function counts(id:string,userId?:string){
-  const row=one(`SELECT COALESCE(SUM(CASE WHEN p.status='paid' THEN 1 ELSE 0 END),0) AS paid,COALESCE(SUM(CASE WHEN p.status='pending' THEN 1 ELSE 0 END),0) AS pending,COALESCE(SUM(CASE WHEN p.status='pending' AND p.user_id=? THEN 1 ELSE 0 END),0) AS own_pending FROM activation_promotion_quotes q JOIN ${table()} p ON p.id=q.payment_id LEFT JOIN managed_pass_promotion_quotes m ON m.payment_id=q.payment_id AND m.financial_mode=q.financial_mode WHERE q.financial_mode=? AND (m.promotion_id=? OR m.payment_id IS NULL AND q.code=(SELECT code FROM managed_pass_promotions WHERE id=?) AND q.code=? AND q.amount_cents=? AND q.regular_amount_cents=?)`,userId||'',mode(),id,id,PASS_PROMOTION_CODE,PASS_PROMOTION_HKD_CENTS,ACTIVATION_HKD_CENTS)!;
+function counts(id:string,userId?:string,financialMode:'default'|'test'=mode()){
+  const paymentsTable=financialMode==='test'?'test_payments':'payments';
+  const row=one(`SELECT COALESCE(SUM(CASE WHEN p.status='paid' THEN 1 ELSE 0 END),0) AS paid,COALESCE(SUM(CASE WHEN p.status='pending' THEN 1 ELSE 0 END),0) AS pending,COALESCE(SUM(CASE WHEN p.status='pending' AND p.user_id=? THEN 1 ELSE 0 END),0) AS own_pending FROM activation_promotion_quotes q JOIN ${paymentsTable} p ON p.id=q.payment_id LEFT JOIN managed_pass_promotion_quotes m ON m.payment_id=q.payment_id AND m.financial_mode=q.financial_mode WHERE q.financial_mode=? AND (m.promotion_id=? OR m.payment_id IS NULL AND q.code=(SELECT code FROM managed_pass_promotions WHERE id=?) AND q.code=? AND q.amount_cents=? AND q.regular_amount_cents=?)`,userId||'',financialMode,id,id,PASS_PROMOTION_CODE,PASS_PROMOTION_HKD_CENTS,ACTIVATION_HKD_CENTS)!;
   return{paid:Number(row.paid),pending:Number(row.pending),ownPending:Number(row.own_pending)};
 }
 function serialize(row:Row):AdminPromotion{const usage=counts(row.id);return{...row,enabled:!!row.enabled,amount_hkd_cents:discountedAmount(row.discount_type,row.discount_value)!,regular_amount_hkd_cents:ACTIVATION_HKD_CENTS,paid_redemptions:usage.paid,pending_redemptions:usage.pending} as AdminPromotion;}
@@ -60,8 +60,10 @@ export function updatePromotion(actorId:string,id:string,patch:Partial<Omit<Prom
   requireAdministrator(actorId);initializePromotions();
   return transaction(()=>{
     const old=one('SELECT * FROM managed_pass_promotions WHERE id=?',id);assert(old,404,'NOT_FOUND','Promotion not found.');
-    const valid=input({code:old.code,enabled:!!old.enabled,discount_type:old.discount_type,discount_value:old.discount_value,max_redemptions:old.max_redemptions,...patch}),usage=counts(id);
-    assert(valid.max_redemptions===null||valid.max_redemptions>=usage.paid+usage.pending,409,'PROMOTION_LIMIT_IN_USE','The limit must include completed redemptions and pending Checkouts.');
+    const valid=input({code:old.code,enabled:!!old.enabled,discount_type:old.discount_type,discount_value:old.discount_value,max_redemptions:old.max_redemptions,...patch});
+    const liveUsage=counts(id,undefined,'default'),testUsage=counts(id,undefined,'test');
+    const inUse=Math.max(liveUsage.paid+liveUsage.pending,testUsage.paid+testUsage.pending);
+    assert(valid.max_redemptions===null||valid.max_redemptions>=inUse,409,'PROMOTION_LIMIT_IN_USE','The limit must include completed redemptions and pending Checkouts.');
     const before=serialize(old);run("UPDATE managed_pass_promotions SET enabled=?,discount_type=?,discount_value=?,max_redemptions=?,revision=revision+1,updated_at=datetime('now') WHERE id=?",valid.enabled?1:0,valid.discount_type,valid.discount_value,valid.max_redemptions,id);
     const after=serialize(one('SELECT * FROM managed_pass_promotions WHERE id=?',id)!);
     run('INSERT INTO managed_pass_promotion_events (id,promotion_id,actor_id,action,before_json,after_json) VALUES (?,?,?,?,?,?)',randomUUID(),id,actorId,'update',JSON.stringify(before),JSON.stringify(after));return after;

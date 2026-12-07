@@ -23,7 +23,8 @@ export async function uploadEpisodeFile(options:UploadOptions):Promise<void>{
   const{file,messages}=options;
   const path=`/api/studio/series/${encodeURIComponent(options.seriesId)}`;
   const filename=file.name.split(/[\\/]/).at(-1)||file.name;
-  const title=filename.replace(/\.[^.]+$/,'').replace(/[_-]/g,' ').slice(0,120);
+  const rawTitle=filename.replace(/\.[^.]+$/,'').replace(/[_-]/g,' ').trim().slice(0,120);
+  const title=rawTitle||`Episode ${options.number}`;
   const cancelled=()=>new UploadCancelledError(messages.cancel);
   const active=()=>{if(!options.current())throw cancelled();};
   const send=<T=any>(url:string,method:string,body:Document|XMLHttpRequestBodyInit|null,contentType?:string,onProgress?:(loaded:number,total:number)=>void)=>new Promise<T>((resolve,reject)=>{

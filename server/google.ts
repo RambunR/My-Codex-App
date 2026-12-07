@@ -7,7 +7,8 @@ import {publicRedirect} from './origins.js';
 import {one,run,transaction} from './db.js';
 import {assert} from './errors.js';
 import {createSession,destroySession,rateLimit,requireAuth,verifyPassword} from './auth.js';
-import {markEmailVerified} from './email-auth.js';
+import {emailVerificationState,markEmailVerified} from './email-auth.js';
+import {mailEnabled} from './mail.js';
 import {LANGUAGES} from '../shared/config.js';
 
 const COOKIE='drama_google';
@@ -33,7 +34,7 @@ function sessionHash(req:Request):string|null{
 }
 export function safeGoogleNext(value:unknown,fallback='/'){
   if(typeof value!=='string'||value.length>2000||!value.startsWith('/')||value.startsWith('//')||/[\\\u0000-\u0020]/.test(value))return fallback;
-  try{const url=new URL(value,config.appUrl);if(url.origin!==new URL(config.appUrl).origin||url.pathname.startsWith('//')||url.pathname==='/api'||url.pathname.startsWith('/api/')||url.pathname==='/auth')return fallback;return url.pathname+url.search+url.hash;}catch{return fallback;}
+  try{const url=new URL(value,config.appUrl);const lower=url.pathname.toLowerCase();if(url.origin!==new URL(config.appUrl).origin||url.pathname.startsWith('//')||lower==='/api'||lower.startsWith('/api/')||lower==='/auth'||lower.startsWith('/auth/'))return fallback;return url.pathname+url.search+url.hash;}catch{return fallback;}
 }
 function redirectUri(){
   const origin=new URL(config.appUrl);
@@ -91,6 +92,9 @@ function connect(attempt:Attempt,profile:{subject:string;email:string;name:strin
   return transaction(()=>{
     const identity=one('SELECT user_id FROM oauth_identities WHERE provider=? AND subject=?','google',profile.subject);
     if(attempt.intent==='link'){
+      const owner=one<{email:string}>('SELECT email FROM users WHERE id=?',attempt.user_id);
+      if(!owner)throw new FlowError('google_account_changed');
+      if(mailEnabled()&&!emailVerificationState(attempt.user_id!).email_verified&&profile.email!==owner.email.toLowerCase())throw new FlowError('google_identity_conflict');
       if(identity&&identity.user_id!==attempt.user_id)throw new FlowError('google_identity_conflict');
       const current=one('SELECT subject FROM oauth_identities WHERE provider=? AND user_id=?','google',attempt.user_id);
       if(current&&current.subject!==profile.subject)throw new FlowError('google_identity_conflict');

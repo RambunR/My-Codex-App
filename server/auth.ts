@@ -8,7 +8,7 @@ import { assert } from './errors.js';
 import type { User } from '../shared/config.js';
 import {financeAccount,usingTestPaymentState,dramioPassState} from './payment-state.js';
 import {emailVerificationState} from './email-auth.js';
-import {assertPaymentAccountClear,paymentAccountReview} from './payment-risk.js';
+import {assertContentPaymentClear,paymentAccountReview} from './payment-risk.js';
 import {ensurePlatformOwnerAccess,ensureConfiguredAdminAccess,creatorDisplayName} from './owner.js';
 import {adminTestPayoutAccess} from './test-payout-access.js';
 import {episodeUploadLimits} from './episode-upload-policy.js';
@@ -54,21 +54,35 @@ export function createSession(res: Response, userId: string) {
 export function destroySession(req: Request, res: Response, clearCookie = true) {
   const token = (req.headers.cookie || '').split(';').map(x => x.trim()).find(x => x.startsWith('drama_session='))?.split('=')[1];
   if (token) run('DELETE FROM sessions WHERE token_hash=?', digest(token));
-  if(clearCookie) res.clearCookie('drama_session', { path: '/', secure: config.production, sameSite: 'lax' });
+  if(clearCookie) res.clearCookie('drama_session', { httpOnly: true, path: '/', secure: config.production, sameSite: 'lax' });
 }
 export function requireAuth(req: Request, _res: Response, next: NextFunction) { assert(req.user, 401, 'AUTH_REQUIRED', 'Sign in to continue.'); next(); }
 export function requirePublisher(req: Request, _res: Response, next: NextFunction) {
   assert(req.user, 401, 'AUTH_REQUIRED', 'Sign in to continue.');
-  if(!['GET','HEAD'].includes(req.method))assertPaymentAccountClear(req.user.id);
+  if(!['GET','HEAD'].includes(req.method))assertContentPaymentClear(req.user.id);
   assert(req.user.publisher_active||req.user.role==='admin', 403, 'ACTIVATION_REQUIRED', 'Get Dramio Pass for HK$88 once before uploading.'); next();
 }
 export function requireAdmin(req: Request, _res: Response, next: NextFunction) { assert(req.user?.role === 'admin', 403, 'FORBIDDEN', 'Administrator access required.'); next(); }
 const limits = new Map<string, { count: number; reset: number }>();
+const MAX_LIMIT_ENTRIES = 20_000;
+const SWEEP_INTERVAL_MS = 30_000;
+let lastSweep = 0;
 export function rateLimit(scope: string, max: number, ms: number) {
   return (req: Request, _res: Response, next: NextFunction) => {
     const key = `${scope}:${req.user?.id || req.ip}`; const now = Date.now();
-    if (limits.size > 10000) for (const [k,v] of limits) if (v.reset < now) limits.delete(k);
-    let state = limits.get(key); if (!state || state.reset < now) { state = { count: 0, reset: now + ms }; limits.set(key, state); }
+    if (limits.size > 10_000 && now - lastSweep >= SWEEP_INTERVAL_MS) {
+      lastSweep = now;
+      for (const [k, v] of limits) if (v.reset < now) limits.delete(k);
+    }
+    let state = limits.get(key);
+    if (!state || state.reset < now) {
+      if (!state && limits.size >= MAX_LIMIT_ENTRIES) {
+        const oldest = limits.keys().next().value;
+        if (oldest !== undefined) limits.delete(oldest);
+      }
+      state = { count: 0, reset: now + ms };
+      limits.set(key, state);
+    }
     assert(++state.count <= max, 429, 'RATE_LIMIT', 'Too many requests. Please try again shortly.'); next();
   };
 }

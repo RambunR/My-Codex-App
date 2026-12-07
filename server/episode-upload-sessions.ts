@@ -6,7 +6,7 @@ import {z} from 'zod';
 import {one,all,run,transaction} from './db.js';
 import {assert,AppError} from './errors.js';
 import {requireAuth,requirePublisher,getUser,rateLimit} from './auth.js';
-import {assertPaymentAccountClear} from './payment-risk.js';
+import {assertContentPaymentClear} from './payment-risk.js';
 import {config} from './config.js';
 import {scheduleMediaCleanup} from './background.js';
 import {episodeUploadStorage,type EpisodeUploadStorage} from './chunked-storage.js';
@@ -32,7 +32,7 @@ function owned(req:Request){
   assert(session,404,'NOT_FOUND','Upload session not found.');assert(session.actor_id===req.user!.id,403,'FORBIDDEN','This upload belongs to another publisher.');return session;
 }
 function writable(req:Request,session:Row,helpers:Helpers){
-  const series=helpers.writableSeries(req,session.series_id);assert(series.creator_id===session.creator_id,409,'UPLOAD_OWNER_CHANGED','This series owner changed. Start another upload.');assertPaymentAccountClear(series.creator_id);
+  const series=helpers.writableSeries(req,session.series_id);assert(series.creator_id===session.creator_id,409,'UPLOAD_OWNER_CHANGED','This series owner changed. Start another upload.');assertContentPaymentClear(series.creator_id);
   assert(session.expires_at_ms>Date.now(),410,'UPLOAD_EXPIRED','This upload expired. Choose the file again.');return series;
 }
 function referenced(key:string){return!!one('SELECT 1 FROM episodes WHERE storage_key=? UNION ALL SELECT 1 FROM series WHERE cover_key=? LIMIT 1',key,key);}
@@ -70,7 +70,7 @@ export function registerEpisodeUploadSessions(app:Express,helpers:Helpers,storag
     await cleanupExpiredEpisodeUploads(3,Date.now(),storage);
     const uploadId=crypto.randomUUID(),episodeId=crypto.randomUUID(),now=Date.now();
     const session=transaction(()=>{
-      const series=helpers.writableSeries(req);assertPaymentAccountClear(series.creator_id);const owner=helpers.ownerStorage(series);
+      const series=helpers.writableSeries(req);assertContentPaymentClear(series.creator_id);const owner=helpers.ownerStorage(series);
       assert(!one('SELECT id FROM episodes WHERE series_id=? AND number=?',series.id,body.number),409,'EPISODE_EXISTS','An episode with this number already exists.');
       assert(!one("SELECT id FROM episode_upload_sessions WHERE series_id=? AND number=? AND status<>'complete' AND (status<>'cancelled' OR cleanup_pending=1)",series.id,body.number),409,'EPISODE_UPLOAD_EXISTS','This episode already has an upload in progress.');
       assert(Number(one("SELECT COUNT(*) AS n FROM episode_upload_sessions WHERE creator_id=? AND status<>'complete' AND (status<>'cancelled' OR cleanup_pending=1)",series.creator_id)!.n)<3,503,'SERVER_BUSY','Finish or cancel an existing upload before starting another.');

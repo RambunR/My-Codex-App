@@ -12,7 +12,7 @@ import {cleanupSeriesMedia} from '../dist/cloudflare/server/series-lifecycle';
 import {cleanupExpiredEpisodeUploads} from '../dist/cloudflare/server/episode-upload-sessions';
 import {retireBuiltInCatalogue} from '../dist/cloudflare/server/catalog-retirement';
 import {AppError,assert} from '../server/errors';
-import {bindRuntime,type Env} from './runtime';
+import {bindRuntime,getRuntime,type Env} from './runtime';
 import {configure,config} from './config';
 import {initializeDatabase,one,run,transaction} from './db';
 import {DEMO_CATALOG} from '../shared/catalog';
@@ -37,18 +37,20 @@ export class AIDramioApp {
     if(!config.production&&config.seed&&!one('SELECT id FROM series LIMIT 1'))this.seedCatalogue();
     if(!listening){
       const app=express();
-      app.post('/api/admin/bootstrap',express.json({limit:'16kb'}),async(req,res,next)=>{
+      app.use((req,_res,next)=>{const address=req.headers['cf-connecting-ip'];if(typeof address==='string')Object.defineProperty(req,'ip',{value:address,configurable:true});next();});
+      app.post('/api/admin/bootstrap',rateLimit('admin-bootstrap',5,15*60_000),express.json({limit:'16kb'}),async(req,res,next)=>{
         try{
-          const expected=env.BOOTSTRAP_TOKEN||'';const supplied=String(req.headers['x-bootstrap-token']||'');
-          assert(expected.length>=32&&supplied.length===expected.length&&timingSafeEqual(Buffer.from(expected),Buffer.from(supplied)),403,'FORBIDDEN','Bootstrap access is not configured or authorized.');
+          for(const[name,value]of Object.entries(responseSecurityHeaders('/api/admin/bootstrap')))res.setHeader(name,value);
+          res.setHeader('Cache-Control','private, no-store');
+          const expected=Buffer.from(getRuntime().env.BOOTSTRAP_TOKEN||'','utf8'),supplied=Buffer.from(String(req.headers['x-bootstrap-token']||''),'utf8');
+          assert(expected.length>=32&&supplied.length===expected.length&&timingSafeEqual(expected,supplied),403,'FORBIDDEN','Bootstrap access is not configured or authorized.');
           assert(!one("SELECT id FROM users WHERE role='admin' LIMIT 1"),409,'ALREADY_CONFIGURED','An administrator already exists.');
-          const b=z.object({email:z.email().max(254),name:z.string().min(2).max(60),password:z.string().min(16).max(128)}).parse(req.body);
+          const b=z.object({email:z.email().max(254),name:z.string().trim().min(2).max(60),password:z.string().min(16).max(128)}).parse(req.body);
           const password=await hashPassword(b.password);
           transaction(()=>{assert(!one("SELECT id FROM users WHERE role='admin' LIMIT 1"),409,'ALREADY_CONFIGURED','An administrator already exists.');assert(!one('SELECT id FROM users WHERE email=?',b.email.toLowerCase()),409,'EMAIL_EXISTS','This email already has an account.');run("INSERT INTO users (id,email,name,password_hash,role) VALUES (?,?,?,?, 'admin')",randomUUID(),b.email.toLowerCase(),b.name,password);});
-          res.setHeader('Cache-Control','no-store');res.status(201).json({ok:true});
+          res.status(201).json({ok:true});
         }catch(error){next(error);}
       });
-      app.use((req,_res,next)=>{const address=req.headers['cf-connecting-ip'];if(typeof address==='string')Object.defineProperty(req,'ip',{value:address,configurable:true});next();});
       app.use(createApp());app.use(errorHandler);createServer(app).listen(8080);listening=true;
     }
   }
@@ -93,12 +95,16 @@ export default {
     if(url.pathname.startsWith('/api/'))return env.APP.get(env.APP.idFromName('platform')).fetch(request as any) as unknown as Promise<Response>;
     const discovery=await searchDiscoveryResponse(request,env);if(discovery)return discovery;
     const response=await env.ASSETS.fetch(request as any) as unknown as Response;
-    // A removed build chunk must not masquerade as successful SPA HTML.
+    // A removed build chunk or nonexistent file extension must not masquerade
+    // as successful indexable SPA HTML.
     if(url.pathname.startsWith('/assets/')&&(response.status===404||response.headers.get('Content-Type')?.includes('text/html')))
-      return new Response('Asset not found.',{status:404,headers:{'Content-Type':'text/plain; charset=utf-8','Cache-Control':'no-store',...responseSecurityHeaders(url.pathname)}});
+      return new Response('Asset not found.',{status:404,headers:{'Content-Type':'text/plain; charset=utf-8','Cache-Control':'no-store','X-Robots-Tag':'noindex, nofollow',...responseSecurityHeaders(url.pathname)}});
+    if(url.pathname!=='/'&&url.pathname!=='/index.html'&&url.pathname!=='/offline.html'&&response.headers.get('Content-Type')?.includes('text/html'))
+      return new Response('Not found.',{status:404,headers:{'Content-Type':'text/plain; charset=utf-8','Cache-Control':'no-store','X-Robots-Tag':'noindex, nofollow',...responseSecurityHeaders(url.pathname)}});
     const headers=new Headers(response.headers);for(const[name,value]of Object.entries(responseSecurityHeaders(url.pathname)))headers.set(name,value);
+    if(env.ENVIRONMENT==='production'&&url.protocol==='https:')headers.set('Strict-Transport-Security','max-age=31536000; includeSubDomains');
     if(response.headers.get('Content-Type')?.includes('text/html'))headers.set('Cache-Control','no-store');
-    if(url.pathname==='/auth')headers.set('Cache-Control','no-store');
+    if(url.pathname==='/auth'||url.pathname.startsWith('/auth/'))headers.set('Cache-Control','no-store');
     return new Response(response.body,{status:response.status,statusText:response.statusText,headers});
   },
 };

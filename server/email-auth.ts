@@ -111,12 +111,21 @@ export function registerEmailAuth(app:express.Express){
     transaction(()=>{
       const {record,user}=proof(body.token,'reset');
       assert(hasPassword(user.password_hash)&&user.password_hash===record.password_hash_snapshot,400,'EMAIL_TOKEN_INVALID','This email link is no longer valid.');
+      const wasVerified=emailVerificationState(user.id).email_verified;
       run('UPDATE users SET password_hash=? WHERE id=?',password,user.id);
+      if(!wasVerified){
+        // First email-proven recovery purges any OAuth identities attached while
+        // the account email was still unverified, preventing pre-account takeover.
+        run('DELETE FROM oauth_identities WHERE user_id=? AND email<>? COLLATE NOCASE',user.id,record.email);
+        if(one("SELECT 1 FROM sqlite_master WHERE type='table' AND name='apple_identities'"))run('DELETE FROM apple_identities WHERE user_id=? AND email<>? COLLATE NOCASE',user.id,record.email);
+        if(one("SELECT 1 FROM sqlite_master WHERE type='table' AND name='wechat_identities'"))run('DELETE FROM wechat_identities WHERE user_id=?',user.id);
+      }
       markEmailVerified(user.id,record.email);
       run('DELETE FROM sessions WHERE user_id=?',user.id);
       run('DELETE FROM oauth_attempts WHERE user_id=?',user.id);
       // Sign in with Apple maintains its own browser-bound attempts table.
       if(one("SELECT 1 FROM sqlite_master WHERE type='table' AND name='apple_oauth_attempts'"))run('DELETE FROM apple_oauth_attempts WHERE user_id=?',user.id);
+      if(one("SELECT 1 FROM sqlite_master WHERE type='table' AND name='wechat_oauth_attempts'"))run('DELETE FROM wechat_oauth_attempts WHERE user_id=?',user.id);
       run('DELETE FROM account_email_tokens WHERE user_id=?',user.id);
     });
     res.json({ok:true});

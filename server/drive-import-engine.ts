@@ -497,7 +497,9 @@ export async function runDriveImportEngine(options:DriveImportEngineOptions):Pro
         return restart?{wakeInMs:TRANSFER_RETRY_MAX_MS}:nextWake(now,false);
       }
     }
-    const {owner,settings:current}=assertBinding(options);
+    let bound:{owner:string;settings:ReturnType<typeof getDriveImportSettingsRow>};
+    try{bound=assertBinding(options);}catch(error){if(error instanceof Interrupted)return nextWake(now,!!getDriveImportSettingsRow().enabled);throw error;}
+    const {owner,settings:current}=bound;
     if(current.scan_requested)return nextWake(now,true);
     const job=one<Row>(`SELECT * FROM drive_import_jobs WHERE owner_id=? AND root_folder_id=? AND config_revision=? AND cleanup_needed=0 AND status IN('waiting','downloading','validating','complete') AND next_check_at<=? AND lease_until<=? AND ${importDestinationNotDeleted} ORDER BY next_check_at,created_at,id LIMIT 1`,owner,current.folder_id,current.revision,now,now);
     const nextDiscovery=one<{next_discovery_at:number}>('SELECT next_discovery_at FROM drive_import_clipweave_schedule WHERE id=1')?.next_discovery_at||0;
@@ -507,7 +509,7 @@ export async function runDriveImportEngine(options:DriveImportEngineOptions):Pro
       run('INSERT INTO drive_import_clipweave_schedule (id,next_discovery_at) VALUES (1,?) ON CONFLICT(id) DO UPDATE SET next_discovery_at=excluded.next_discovery_at',now+10_000);return nextWake(now,true);
     }
     if(!job)return nextWake(now,true);
-    if(job.series_id){await checkCompleted(options,job,now);return nextWake(now,true);}
+    if(job.series_id){try{await checkCompleted(options,job,now);}catch(error){if(error instanceof Interrupted)return nextWake(now,!!getDriveImportSettingsRow().enabled);throw error;}return nextWake(now,true);}
     const lease=randomUUID();run('UPDATE drive_import_jobs SET lease_token=?,lease_until=? WHERE id=? AND lease_until<=? AND series_id IS NULL',lease,now+LEASE_MS,job.id,now);
     if(jobRow(job.id)?.lease_token!==lease)return{wakeInMs:5_000};
     try{

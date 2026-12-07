@@ -55,21 +55,21 @@ export function useVideoFullscreen(container:RefObject<HTMLDivElement|null>,vide
   const toggle=()=>{
     if(pending.current||!container.current)return;
     const doc=document as FullscreenDocument,node=container.current as FullscreenContainer,media=video.current as NativeFullscreenVideo|null;
-    let nativeAttempt=false;pending.current=true;setBusy(true);setUnavailable(false);
+    let nativeAttempt=false,containerEnterAttempt=false;pending.current=true;setBusy(true);setUnavailable(false);
     try{
       let result:void|Promise<void>;
       if(currentMode.current==='container')result=typeof doc.exitFullscreen==='function'?doc.exitFullscreen():doc.webkitExitFullscreen?.();
       else if(currentMode.current==='native')result=exitNativeVideoFullscreen(media);
-      else if(!deniedContainer.current&&doc.fullscreenEnabled!==false&&typeof node.requestFullscreen==='function')result=node.requestFullscreen();
-      else if(!deniedContainer.current&&doc.webkitFullscreenEnabled!==false&&typeof node.webkitRequestFullscreen==='function')result=node.webkitRequestFullscreen();
-      else if(!deniedContainer.current&&doc.webkitFullscreenEnabled!==false&&typeof node.webkitRequestFullScreen==='function')result=node.webkitRequestFullScreen();
+      else if(!deniedContainer.current&&doc.fullscreenEnabled!==false&&typeof node.requestFullscreen==='function'){containerEnterAttempt=true;result=node.requestFullscreen();}
+      else if(!deniedContainer.current&&doc.webkitFullscreenEnabled!==false&&typeof node.webkitRequestFullscreen==='function'){containerEnterAttempt=true;result=node.webkitRequestFullscreen();}
+      else if(!deniedContainer.current&&doc.webkitFullscreenEnabled!==false&&typeof node.webkitRequestFullScreen==='function'){containerEnterAttempt=true;result=node.webkitRequestFullScreen();}
       // Invoke iPhone's API directly in a fresh user gesture. An async denied
       // container request must never manufacture permission for a fallback.
       else if(media&&!deniedNative.current&&typeof media.webkitEnterFullscreen==='function'){nativeAttempt=true;result=media.webkitEnterFullscreen();}
       else if(media&&!deniedNative.current&&supportsNativePresentation(media)&&media.webkitSetPresentationMode){nativeAttempt=true;result=media.webkitSetPresentationMode('fullscreen');}
       else{setUnavailable(true);update();pending.current=false;setBusy(false);return;}
-      void Promise.resolve(result).then(update).catch(()=>{if(nativeAttempt)deniedNative.current=true;else deniedContainer.current=true;setUnavailable(true);update();}).finally(()=>{pending.current=false;setBusy(false);});
-    }catch{if(nativeAttempt)deniedNative.current=true;else deniedContainer.current=true;pending.current=false;setBusy(false);setUnavailable(true);update();}
+      void Promise.resolve(result).then(update).catch(()=>{if(nativeAttempt){deniedNative.current=true;setUnavailable(true);}else if(containerEnterAttempt){deniedContainer.current=true;setUnavailable(true);}update();}).finally(()=>{pending.current=false;setBusy(false);});
+    }catch{if(nativeAttempt){deniedNative.current=true;setUnavailable(true);}else if(containerEnterAttempt){deniedContainer.current=true;setUnavailable(true);}pending.current=false;setBusy(false);update();}
   };
   return{mode,supported,busy,unavailable,toggle};
 }

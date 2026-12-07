@@ -24,7 +24,7 @@ import { prepareVideo, prepareCover, putObject, serveObject, removeTempFile } fr
 import { createCheckout, cancelCheckout, settlePayment, unlockEpisode, quoteSeriesUnlock, unlockAllEpisodes, requestWithdrawal,returnWithdrawalFunds, addLedger, stripe,paymentsReady,stripeConfigured,stripeModeMatches,stripeTestPayments,assertPayoutsEnabled } from './finance.js';
 import {requireCreatorPassConsent} from './creator-pass-consent.js';
 import {LEGAL_POLICY_VERSION,CREATOR_PASS_DISCLOSURE_VERSION} from '../shared/creator-pass-consent.js';
-import {processRiskEvent,recordPaymentLink,adminPaymentReviews,resolvePaymentReview,assertPaymentAccountClear} from './payment-risk.js';
+import {processRiskEvent,recordPaymentLink,adminPaymentReviews,resolvePaymentReview,assertPaymentAccountClear,assertContentPaymentClear} from './payment-risk.js';
 import {ensurePlatformOwnerAccess,creatorDisplayName} from './owner.js';
 import {publicSeriesAllowedSql,assertSeriesAvailable,assertSeriesWritable,moderationState,setSeriesModeration,setSeriesFeatured,recordSeriesMetadataEdit,adminModerationEvents,listAdminSeries} from './moderation.js';
 import {ensureStripeWebhookReady,stripeWebhookReadiness} from './stripe-readiness.js';
@@ -117,7 +117,7 @@ export function createApp() {
   const app = express();
   app.disable('x-powered-by');
   if (process.env.TRUST_PROXY === 'true') app.set('trust proxy', 1);
-  app.use((req, res, next) => { for(const[name,value]of Object.entries(responseSecurityHeaders(req.path)))res.setHeader(name,value); if(req.path==='/auth')res.setHeader('Cache-Control','no-store'); next(); });
+  app.use((req, res, next) => { for(const[name,value]of Object.entries(responseSecurityHeaders(req.path)))res.setHeader(name,value); if(config.production&&config.appUrl.startsWith('https://'))res.setHeader('Strict-Transport-Security','max-age=31536000; includeSubDomains'); if(req.path==='/auth'||req.path.startsWith('/auth/'))res.setHeader('Cache-Control','no-store'); next(); });
   app.use('/api',credentialedCors);
   // The standalone server has no trusted country metadata. Local development
   // and unsupported locations show the exact HKD price without guessing.
@@ -212,7 +212,7 @@ export function createApp() {
     try { run('INSERT INTO users (id,email,name,password_hash,language) VALUES (?,?,?,?,?)', userId, body.email, body.name, password, body.language); }
     catch (error) { if (one('SELECT id FROM users WHERE email=?', body.email)) throw new AppError(409,'EMAIL_EXISTS','An account with this email already exists.'); throw error; }
     await sendRegistrationVerification(userId);
-    createSession(res,userId); res.status(201).json({ user: getUser(userId) });
+    destroySession(req,res,false); createSession(res,userId); res.status(201).json({ user: getUser(userId) });
   });
   app.post('/api/auth/login', rateLimit('login', 30, 15 * 60_000), async (req,res) => {
     const body = z.object({ email: z.email().max(254), password: z.string().min(1).max(128) }).parse(req.body);
@@ -338,7 +338,7 @@ export function createApp() {
     const payment=one('SELECT * FROM payments WHERE id=? AND user_id=?',id(req),req.user!.id); assert(payment?.provider==='demo',404,'NOT_FOUND','Payment not found.');
     settlePayment(payment.id); res.json({ user:getUser(req.user!.id) });
   });
-  app.post('/api/payments/reconcile', requireAuth, async (req,res) => {
+  app.post('/api/payments/reconcile', requireAuth, rateLimit('payment-reconcile',30,60_000), async (req,res) => {
     const { session_id }=z.object({session_id:z.string().max(300)}).parse(req.body); assert(stripe && stripeConfigured(),503,'PAYMENTS_UNAVAILABLE','Payments unavailable.');
     const payment=one(`SELECT * FROM ${paymentTable()} WHERE provider_session=? AND user_id=?`,session_id,req.user!.id);assert(payment,404,'NOT_FOUND','Payment not found.');
     const session=await stripe.checkout.sessions.retrieve(session_id);
@@ -410,19 +410,19 @@ export function createApp() {
       if(req.user!.role==='admin')recordSeriesMetadataEdit(req.user!.id,id(req),'Administrator updated series details.',{before:{title:before.title,description:before.description,language:before.language,genres:beforeGenres,creation_type:before.creation_type,price_cents:before.price_cents,free_episodes:before.free_episodes,cover_aspect_ratio:beforeCoverRatio,subtitle_languages:beforeSubtitles,last_episode_free:beforeLastEpisodeFree,...beforeClassification},after:{...b,cover_aspect_ratio:seriesCoverAspectRatio(id(req)),subtitle_languages:seriesSubtitleLanguages(id(req)),last_episode_free:seriesLastEpisodeFree(id(req)),...seriesClassification(id(req),b.genres)}});
     });res.json({ok:true});
   });
-  app.post('/api/studio/series/:id/cover', requirePublisher, (req,_res,next)=>{assert(!config.sandbox,403,'SANDBOX_UPLOAD_DISABLED','Uploads are disabled on the payment-test site. Use its sample episodes to test wallet purchases.');const s=writableSeries(req);assertPaymentAccountClear(s.creator_id);next();}, coverUpload.single('cover'), async (req,res) => {
+  app.post('/api/studio/series/:id/cover', requirePublisher, (req,_res,next)=>{assert(!config.sandbox,403,'SANDBOX_UPLOAD_DISABLED','Uploads are disabled on the payment-test site. Use its sample episodes to test wallet purchases.');const s=writableSeries(req);assertContentPaymentClear(s.creator_id);next();}, coverUpload.single('cover'), async (req,res) => {
     assert(req.file,400,'FILE_REQUIRED','Choose a cover image.');let coverOwnerId=req.user!.id;let processed: {path:string;bytes:number}|undefined;const key=`covers/${crypto.randomUUID()}.webp`;let saved=false;
     try {
       coverOwnerId=ownSeries(req).creator_id;
       processed=await prepareCover(req.file.path);saved=true;await putObject(processed.path,key,'image/webp');
-      const old=transaction(()=>{const s=writableSeries(req);assertPaymentAccountClear(s.creator_id);const u=ownerStorage(s);assert(withinStorageQuota(u,u.used_bytes-s.cover_bytes+reservedEpisodeUploadBytes(s.creator_id)+processed!.bytes),413,'QUOTA_EXCEEDED','This cover exceeds your storage allowance.');run('UPDATE users SET used_bytes=used_bytes-?+? WHERE id=?',s.cover_bytes,processed!.bytes,s.creator_id);run('UPDATE series SET cover_key=?,cover_bytes=? WHERE id=?',key,processed!.bytes,s.id);return s.cover_key;});
+      const old=transaction(()=>{const s=writableSeries(req);assertContentPaymentClear(s.creator_id);const u=ownerStorage(s);assert(withinStorageQuota(u,u.used_bytes-s.cover_bytes+reservedEpisodeUploadBytes(s.creator_id)+processed!.bytes),413,'QUOTA_EXCEEDED','This cover exceeds your storage allowance.');run('UPDATE users SET used_bytes=used_bytes-?+? WHERE id=?',s.cover_bytes,processed!.bytes,s.creator_id);run('UPDATE series SET cover_key=?,cover_bytes=? WHERE id=?',key,processed!.bytes,s.id);return s.cover_key;});
       saved=false;
       if(old)void finishInBackground(queueUnreferencedSeriesMedia(id(req),coverOwnerId,old)).catch(()=>console.warn('Old cover cleanup remains pending.'));res.json({cover:apiUrl(`/api/studio/series/${id(req)}/cover`),user:getUser(req.user!.id),owner_storage:ownerStorage(ownSeries(req))});
     } catch(error) { if(saved)try{await queueUnreferencedSeriesMedia(id(req),coverOwnerId,key);}catch{console.warn('Uncommitted cover cleanup could not be queued.');}throw error; }
     finally {await removeTempFile(req.file.path);if(processed)await removeTempFile(processed.path);}
   });
   registerEpisodeUploadSessions(app,{writableSeries,ownerStorage});
-  app.post('/api/studio/series/:id/episodes', requirePublisher, rateLimit('upload',60,60_000), (req,_res,next)=>{assert(!config.sandbox,403,'SANDBOX_UPLOAD_DISABLED','Uploads are disabled on the payment-test site. Use its sample episodes to test wallet purchases.');const s=writableSeries(req);assertPaymentAccountClear(s.creator_id);next();}, upload.single('video'), async (req,res) => {
+  app.post('/api/studio/series/:id/episodes', requirePublisher, rateLimit('upload',60,60_000), (req,_res,next)=>{assert(!config.sandbox,403,'SANDBOX_UPLOAD_DISABLED','Uploads are disabled on the payment-test site. Use its sample episodes to test wallet purchases.');const s=writableSeries(req);assertContentPaymentClear(s.creator_id);next();}, upload.single('video'), async (req,res) => {
     assert(req.file,400,'FILE_REQUIRED','Choose an episode video.');let target:ReturnType<typeof writableSeries>|undefined;let processed:{path:string;bytes:number;duration:number}|undefined;let key='';let saved=false;
     try {
       assert(req.file.size<=MAX_EPISODE_BYTES,413,'FILE_TOO_LARGE',`Episodes must be ${MAX_EPISODE_BYTES/1024**2} MiB or less.`);target=writableSeries(req);key=`videos/${target.creator_id}/${crypto.randomUUID()}.mp4`;
@@ -431,7 +431,7 @@ export function createApp() {
       const u=ownerStorage(target);assert(withinStorageQuota(u,u.used_bytes+reservedEpisodeUploadBytes(target.creator_id)+req.file.size),413,'QUOTA_EXCEEDED','Not enough storage. Request an increase from your studio.');
       processed=await prepareVideo(req.file.path,episodeUploadLimits(target.creator_id).maxEpisodeSeconds);
       assert(processed.bytes<=MAX_EPISODE_BYTES,413,'FILE_TOO_LARGE',`Processed episodes must be ${MAX_EPISODE_BYTES/1024**2} MiB or less.`);saved=true;await putObject(processed.path,key,'video/mp4');
-      const episodeId=transaction(()=>{const s=writableSeries(req);assertPaymentAccountClear(s.creator_id);assertEpisodeUploadDuration(s.creator_id,processed!.duration);const user=ownerStorage(s);assert(withinStorageQuota(user,user.used_bytes+reservedEpisodeUploadBytes(s.creator_id)+processed!.bytes),413,'QUOTA_EXCEEDED','Not enough storage. Request an increase.');
+      const episodeId=transaction(()=>{const s=writableSeries(req);assertContentPaymentClear(s.creator_id);assertEpisodeUploadDuration(s.creator_id,processed!.duration);const user=ownerStorage(s);assert(withinStorageQuota(user,user.used_bytes+reservedEpisodeUploadBytes(s.creator_id)+processed!.bytes),413,'QUOTA_EXCEEDED','Not enough storage. Request an increase.');
         assert(!one('SELECT id FROM episodes WHERE series_id=? AND number=?',id(req),body.number),409,'EPISODE_EXISTS','An episode with this number already exists.');
         const eid=crypto.randomUUID();run('INSERT INTO episodes (id,series_id,title,number,duration,bytes,storage_key,original_name) VALUES (?,?,?,?,?,?,?,?)',eid,id(req),body.title,body.number,legacyEpisodeDuration(processed!.duration),processed!.bytes,key,req.file!.originalname.slice(0,255));writeEpisodeDuration(eid,processed!.duration);run('UPDATE users SET used_bytes=used_bytes+? WHERE id=?',processed!.bytes,s.creator_id);return eid;});
       saved=false;res.status(201).json({id:episodeId,user:getUser(req.user!.id),owner_storage:ownerStorage(target),duration:processed.duration,bytes:processed.bytes});
@@ -448,7 +448,7 @@ export function createApp() {
     res.json(await deleteSingleEpisode(req,id(req)));
   });
   app.post('/api/studio/series/:id/status', requirePublisher, (req,res) => {
-    const s=ownSeries(req);assertSeriesWritable(s.id);assertPaymentAccountClear(s.creator_id);const {status}=z.object({status:z.enum(['draft','published','archived'])}).parse(req.body);if(status!=='published')assertSeriesLifecycleFinancialClear(req.user!.id,s.creator_id);
+    const s=ownSeries(req);assertSeriesWritable(s.id);assertContentPaymentClear(s.creator_id);const {status}=z.object({status:z.enum(['draft','published','archived'])}).parse(req.body);if(status!=='published')assertSeriesLifecycleFinancialClear(req.user!.id,s.creator_id);
     if(status==='published'){assert(s.cover_key,400,'COVER_REQUIRED','Add a cover before publishing.');assert(one('SELECT id FROM episodes WHERE series_id=?',s.id),400,'EPISODES_REQUIRED','Upload at least one episode before publishing.');}
     if(status==='draft')assert(!one('SELECT p.id FROM purchases p JOIN episodes e ON e.id=p.episode_id WHERE e.series_id=? UNION ALL SELECT p.id FROM test_purchases p JOIN episodes e ON e.id=p.episode_id WHERE e.series_id=? LIMIT 1',s.id,s.id),409,'HAS_PURCHASES','This series has paid viewers. Contact support before removing access.');
     transaction(()=>{
@@ -466,14 +466,22 @@ export function createApp() {
     assert(b.requested_gb*1024**3>req.user!.quota_bytes,400,'INVALID_QUOTA','Request a larger total storage allowance.');
     run('INSERT INTO storage_requests (id,user_id,requested_gb,reason) VALUES (?,?,?,?)',crypto.randomUUID(),req.user!.id,b.requested_gb,b.reason);res.status(201).json({ok:true});
   });
-  app.post('/api/studio/connect', requirePublisher, async (req,res) => {
+  app.post('/api/studio/connect', requirePublisher, rateLimit('studio-connect',10,60_000), async (req,res) => {
     assertPayoutsEnabled();
     assert(stripe && config.payments==='stripe'&&paymentsReady(),503,'PAYMENTS_UNAVAILABLE','Payout onboarding is not configured yet.');
-    let account=req.user!.stripe_account_id;
-    if(!account){const created=await stripe.accounts.create({type:'express',email:req.user!.email,capabilities:{transfers:{requested:true}},metadata:{userId:req.user!.id}});account=created.id;run('UPDATE users SET stripe_account_id=? WHERE id=?',account,req.user!.id);}
+    let account=one<{stripe_account_id:string|null}>('SELECT stripe_account_id FROM users WHERE id=?',req.user!.id)?.stripe_account_id||null;
+    if(!account){
+      const created=await stripe.accounts.create({type:'express',email:req.user!.email,capabilities:{transfers:{requested:true}},metadata:{userId:req.user!.id}},{idempotencyKey:`connect:${req.user!.id}`});
+      account=transaction(()=>{
+        const current=one<{stripe_account_id:string|null}>('SELECT stripe_account_id FROM users WHERE id=?',req.user!.id)?.stripe_account_id||null;
+        if(current)return current;
+        run('UPDATE users SET stripe_account_id=? WHERE id=? AND stripe_account_id IS NULL',created.id,req.user!.id);
+        return created.id;
+      });
+    }
     const link=await stripe.accountLinks.create({account,refresh_url:`${publicAppUrl()}/studio?connect=retry`,return_url:`${publicAppUrl()}/studio?connect=done`,type:'account_onboarding'});res.json({url:link.url});
   });
-  app.post('/api/studio/withdrawals', requirePublisher, async (req,res) => {
+  app.post('/api/studio/withdrawals', requirePublisher, rateLimit('studio-withdrawal',20,60_000), async (req,res) => {
     assertPayoutsEnabled();
     const b=z.object({amount_cents:z.number().int().min(1).max(10000000),note:z.string().max(500).default('')}).parse(req.body);
     if(config.payments==='stripe') {assert(stripe&&paymentsReady(),503,'PAYMENTS_UNAVAILABLE','Payouts are not configured yet.');assert(req.user!.stripe_account_id,400,'CONNECT_REQUIRED','Connect your payout account first.');const account=await stripe.accounts.retrieve(req.user!.stripe_account_id);assert(account.payouts_enabled,400,'CONNECT_REQUIRED','Complete your payout account verification first.');}
@@ -526,15 +534,27 @@ export function createApp() {
     const {approve}=z.object({approve:z.boolean()}).parse(req.body);
     const w=one('SELECT w.*,u.stripe_account_id FROM withdrawals w JOIN users u ON u.id=w.user_id WHERE w.id=?',id(req));assert(w,404,'NOT_FOUND','Payout not found.');
     if(!approve){transaction(()=>{const current=one('SELECT * FROM withdrawals WHERE id=?',w.id)!;assert(current.status==='pending',409,'ALREADY_PROCESSED','This payout is already being processed.');run("UPDATE withdrawals SET status='rejected' WHERE id=?",w.id);returnWithdrawalFunds(w.user_id,w.amount_micros);addLedger(w.user_id,'withdrawal_refund',w.amount_micros,w.id,'Payout declined · funds returned');});res.json({ok:true});return;}
-    assert(w.status==='pending'||w.status==='processing',409,'ALREADY_PROCESSED','This payout is already processed.');
     assert(config.payments==='demo'&&!config.production||config.payments==='stripe'&&paymentsReady(),503,'PAYMENTS_UNAVAILABLE','Payouts unavailable.');
-    run("UPDATE withdrawals SET status='processing' WHERE id=? AND status='pending'",w.id);
-    if(config.payments==='stripe'){
-      assert(stripe && w.stripe_account_id,400,'CONNECT_REQUIRED','Publisher payout account is missing.');
-      const terms=withdrawalTerms(w.id,w.amount_micros);
-      const transfer=await stripe.transfers.create({amount:Math.floor(terms.payout_micros/10000),currency:'usd',destination:w.stripe_account_id,metadata:{withdrawalId:w.id}},{idempotencyKey:`withdrawal:${w.id}`});
-      run("UPDATE withdrawals SET status='paid',transfer_id=? WHERE id=?",transfer.id,w.id);
-    }else{assert(config.payments==='demo'&&!config.production,503,'PAYMENTS_UNAVAILABLE','Payouts unavailable.');run("UPDATE withdrawals SET status='paid',transfer_id=? WHERE id=?",`demo_${w.id}`,w.id);}
+    const prepared=transaction(()=>{
+      const current=one('SELECT w.*,u.stripe_account_id FROM withdrawals w JOIN users u ON u.id=w.user_id WHERE w.id=?',w.id)!;
+      assert(current.status==='pending'||current.status==='processing',409,'ALREADY_PROCESSED','This payout is already processed.');
+      if(config.payments==='stripe'){
+        assert(stripe && current.stripe_account_id,400,'CONNECT_REQUIRED','Publisher payout account is missing.');
+        const terms=withdrawalTerms(current.id,current.amount_micros);
+        run("UPDATE withdrawals SET status='processing' WHERE id=? AND status='pending'",current.id);
+        return{current,terms};
+      }
+      assert(config.payments==='demo'&&!config.production,503,'PAYMENTS_UNAVAILABLE','Payouts unavailable.');
+      run("UPDATE withdrawals SET status='paid',transfer_id=? WHERE id=? AND status IN ('pending','processing')",`demo_${current.id}`,current.id);
+      return null;
+    });
+    if(prepared){
+      const expectedCents=Math.floor(prepared.terms.payout_micros/10000);
+      const transfer=await stripe!.transfers.create({amount:expectedCents,currency:'usd',destination:prepared.current.stripe_account_id,metadata:{withdrawalId:prepared.current.id}},{idempotencyKey:`withdrawal:${prepared.current.id}`});
+      const destination=typeof transfer.destination==='string'?transfer.destination:transfer.destination?.id;
+      assert(stripeModeMatches(transfer.livemode)&&(!config.production||transfer.livemode===true)&&transfer.amount===expectedCents&&transfer.currency==='usd'&&destination===prepared.current.stripe_account_id,409,'PAYMENT_MISMATCH','The payout transfer details do not match this withdrawal.');
+      run("UPDATE withdrawals SET status='paid',transfer_id=? WHERE id=? AND status='processing'",transfer.id,prepared.current.id);
+    }
     res.json({ok:true});
   });
   app.get('/api/admin/payment-reviews',requireAdmin,(_req,res)=>res.json({reviews:adminPaymentReviews()}));

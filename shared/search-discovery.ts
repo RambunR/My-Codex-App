@@ -7,13 +7,18 @@ export interface SearchDocument {version:1;status:number;title:string;descriptio
 export type SearchRoute={kind:'home'|'browse'|'rankings'|'help'|'terms'|'privacy'|'private'|'missing';path:string}|{kind:'series'|'publisher';path:string;id:string};
 const publicPaths:Record<string,'home'|'browse'|'rankings'|'help'|'terms'|'privacy'>={'/':'home','/browse':'browse','/rankings':'rankings','/help':'help','/terms':'terms','/privacy':'privacy'};
 export function searchRoute(value:string):SearchRoute{
-  if(typeof value!=='string'||value.length>2048||!value.startsWith('/')||value.startsWith('//')||/[\\\u0000-\u001f]/u.test(value))return{kind:'missing',path:'/404'};
+  if(typeof value!=='string'||value.length>2048||!value.startsWith('/')||value.startsWith('//')||/[\\\u0000-\u001f\u007f]/u.test(value))return{kind:'missing',path:'/404'};
   const path=value.split(/[?#]/u)[0]||'/';
   if(publicPaths[path])return{kind:publicPaths[path],path};
   const match=/^\/(series|publishers)\/([^/]+)\/?$/u.exec(path);
-  if(match){try{const id=decodeURIComponent(match[2]);if(!id||id.length>128||/[\/\\\u0000-\u001f]/u.test(id)||id==='.'||id==='..')return{kind:'missing',path:'/404'};return{kind:match[1]==='series'?'series':'publisher',path:`/${match[1]}/${encodeURIComponent(id)}`,id};}catch{return{kind:'missing',path:'/404'};}}
-  if(/^\/(auth|account|wallet|library|lucky-draw|studio|admin|watch)(?:\/|$)/u.test(path))return{kind:'private',path};
-  return{kind:'missing',path};
+  if(match){try{const id=decodeURIComponent(match[2]);if(!id||id.length>128||/[\/\\\u0000-\u001f\u007f]/u.test(id)||id==='.'||id==='..')return{kind:'missing',path:'/404'};return{kind:match[1]==='series'?'series':'publisher',path:`/${match[1]}/${encodeURIComponent(id)}`,id};}catch{return{kind:'missing',path:'/404'};}}
+  let safePath='/404';
+  try{
+    const normalized=new URL(path,CUSTOM_SITE_ORIGIN).pathname.replace(/[<>"';,\s]/g,char=>'%'+char.charCodeAt(0).toString(16).toUpperCase().padStart(2,'0'));
+    if(normalized.startsWith('/')&&!normalized.startsWith('//'))safePath=normalized;
+  }catch{return{kind:'missing',path:'/404'};}
+  if(/^\/(auth|account|wallet|library|lucky-draw|studio|admin|watch)(?:\/|$)/u.test(safePath))return{kind:'private',path:safePath};
+  return{kind:'missing',path:safePath};
 }
 /** Application route IDs may contain dots. Recognize them before excluding
  * static asset extensions, so they still receive correct 404/noindex metadata. */

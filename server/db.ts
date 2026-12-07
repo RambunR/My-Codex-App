@@ -12,5 +12,5 @@ export function run(sql: string, ...params: any[]) { return db.prepare(sql).run(
 export function transaction<T>(fn: () => T): T {
   db.exec('BEGIN IMMEDIATE');
   try { const result = fn(); db.exec('COMMIT'); return result; }
-  catch (error) { db.exec('ROLLBACK'); throw error; }
+  catch (error) { try { db.exec('ROLLBACK'); } catch { /* SQLite may have already rolled back on a fatal error. */ } throw error; }
 }

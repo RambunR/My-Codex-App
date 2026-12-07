@@ -7,7 +7,8 @@ import {publicRedirect} from './origins.js';
 import {one,run,transaction} from './db.js';
 import {assert} from './errors.js';
 import {createSession,destroySession,rateLimit,requireAuth,verifyPassword} from './auth.js';
-import {markEmailVerified} from './email-auth.js';
+import {emailVerificationState,markEmailVerified} from './email-auth.js';
+import {mailEnabled} from './mail.js';
 import {LANGUAGES} from '../shared/config.js';
 
 const COOKIE='drama_apple';
@@ -60,7 +61,7 @@ function sessionHash(req:Request):string|null{
 }
 function safeNext(value:unknown){
   if(typeof value!=='string'||value.length>2000||!value.startsWith('/')||value.startsWith('//')||/[\\\u0000-\u0020]/.test(value))return '/';
-  try{const url=new URL(value,config.appUrl);if(url.origin!==new URL(config.appUrl).origin||url.pathname.startsWith('//')||url.pathname==='/api'||url.pathname.startsWith('/api/')||url.pathname==='/auth')return '/';return url.pathname+url.search+url.hash;}catch{return '/';}
+  try{const url=new URL(value,config.appUrl);const lower=url.pathname.toLowerCase();if(url.origin!==new URL(config.appUrl).origin||url.pathname.startsWith('//')||lower==='/api'||lower.startsWith('/api/')||lower==='/auth'||lower.startsWith('/auth/'))return '/';return url.pathname+url.search+url.hash;}catch{return '/';}
 }
 function redirectUri(){
   const origin=new URL(config.appUrl);
@@ -135,6 +136,9 @@ function connect(attempt:Attempt,identity:{subject:string;email:string;name:stri
   return transaction(()=>{
     const linked=one('SELECT user_id FROM apple_identities WHERE subject=?',identity.subject);
     if(attempt.intent==='link'){
+      const owner=one<{email:string}>('SELECT email FROM users WHERE id=?',attempt.user_id);
+      if(!owner)throw new FlowError('apple_account_changed');
+      if(mailEnabled()&&!emailVerificationState(attempt.user_id!).email_verified&&identity.email!==owner.email.toLowerCase())throw new FlowError('apple_identity_conflict');
       if(linked&&linked.user_id!==attempt.user_id)throw new FlowError('apple_identity_conflict');
       const current=one('SELECT subject FROM apple_identities WHERE user_id=?',attempt.user_id);
       if(current&&current.subject!==identity.subject)throw new FlowError('apple_identity_conflict');

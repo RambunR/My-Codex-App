@@ -157,6 +157,7 @@ export function requestWithdrawal(userId: string, amountCents: number, note = ''
   assert(amountCents >= WITHDRAWAL_POLICY.minimumCents, 400, 'MIN_WITHDRAWAL', 'The minimum withdrawal is US$10.00.');
   return transaction(() => {
     const user = one('SELECT earnings_micros FROM users WHERE id=?', userId); const amount = amountCents * 10000;
+    assert(canAdd(0, amount), 409, 'BALANCE_LIMIT', 'This withdrawal exceeds the supported earnings balance.');
     assert(user && user.earnings_micros >= amount, 400, 'INSUFFICIENT_EARNINGS', 'Your available earnings are too low.');
     const id = crypto.randomUUID();
     run('UPDATE users SET earnings_micros=earnings_micros-? WHERE id=?', amount, userId);
@@ -229,7 +230,7 @@ export async function createCheckout(userId: string, kind: 'funding' | 'activati
     if(config.payments==='demo'){assertSameQuote();recordResumeConsent();return{demo:true,paymentId:id,amount_cents:amount,currency,...(funding?{funding}:{})};}
     if(payment.provider_session){
       const existing=await stripe!.checkout.sessions.retrieve(payment.provider_session);
-      if(financeAccount(userId)?.publisher_active)return{alreadyPaid:true};
+      if(kind==='activation'&&financeAccount(userId)?.publisher_active)return{alreadyPaid:true};
       assert(stripeModeMatches(existing.livemode),400,'PAYMENT_MODE_MISMATCH','Payment mode does not match this application.');
       if(existing.payment_status==='paid'){
         settlePayment(id,{amount:existing.amount_total!,currency:existing.currency!,session:existing.id,livemode:existing.livemode,sessionObject:existing});return{alreadyPaid:true};
@@ -255,10 +256,15 @@ export async function createCheckout(userId: string, kind: 'funding' | 'activati
       assert(stripeModeMatches(session.livemode),400,'PAYMENT_MODE_MISMATCH','Payment mode does not match this application.');
       run(`UPDATE ${paymentTable()} SET provider_session=? WHERE id=? AND status='pending'`,session.id,id);
       recordPaymentLink(id,session);
-      if(consent&&!payment.created&&session.payment_status==='paid'){
+      if(!payment.created&&session.payment_status==='paid'){
         settlePayment(id,{amount:session.amount_total!,currency:session.currency!,session:session.id,livemode:session.livemode,sessionObject:session});return{alreadyPaid:true};
       }
       if(kind==='activation'&&financeAccount(userId)?.publisher_active)return{alreadyPaid:true};
+      if(session.status==='expired'){
+        run(`UPDATE ${paymentTable()} SET status='expired' WHERE id=? AND status='pending'`,id);
+        if(wechatQuote)throw new AppError(409,'WECHAT_QUOTE_USED','This checkout expired. Refresh the HKD payment amount.');
+        continue;
+      }
       // A legacy pending payment may already have a provider Session after a
       // timeout. Only append a new acknowledgement once its unpaid state is
       // verified; paid history never manufactures a consent record.

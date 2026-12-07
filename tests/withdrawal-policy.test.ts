@@ -73,7 +73,7 @@ test('Stripe retry sends the saved net amount with the same idempotency key and 
   mock.method(finance.stripe!.transfers,'create',async(params:any,options:any)=>{
     calls.push({amount:params.amount,key:options.idempotencyKey});
     if(calls.length===1)throw new Error('Simulated lost transfer response');
-    return{id:'tr_local_withdrawal_fixture'};
+    return{id:'tr_local_withdrawal_fixture',livemode:true,amount:params.amount,currency:params.currency,destination:params.destination};
   });
   await request('/api/admin/withdrawals/'+withdrawal.id,{approve:true},admin.cookie,500);
   await request('/api/admin/withdrawals/'+withdrawal.id,{approve:true},admin.cookie);
@@ -87,7 +87,7 @@ test('Stripe retry sends the saved net amount with the same idempotency key and 
 test('historical pending requests keep their original transfer amount with zero retroactive fee',async()=>{
   const creator=actor(),admin=actor('admin');stripeFixture(creator.id);
   const id=randomUUID();run('INSERT INTO withdrawals (id,user_id,amount_micros) VALUES (?,?,?)',id,creator.id,3_000_000);
-  let amount=0;mock.method(finance.stripe!.transfers,'create',async(params:any)=>{amount=params.amount;return{id:'tr_legacy_fixture'};});
+  let amount=0;mock.method(finance.stripe!.transfers,'create',async(params:any)=>{amount=params.amount;return{id:'tr_legacy_fixture',livemode:true,amount:params.amount,currency:params.currency,destination:params.destination};});
   await request('/api/admin/withdrawals/'+id,{approve:true},admin.cookie);
   assert.equal(amount,300);
   const history=(await request('/api/studio',undefined,creator.cookie)).withdrawals.find((row:any)=>row.id===id);
@@ -98,7 +98,7 @@ test('a saved v1 fee and transfer amount remain unchanged after the platform fee
   const creator=actor('publisher',5_000_000),admin=actor('admin');stripeFixture(creator.id);
   const id=randomUUID();run('INSERT INTO withdrawals (id,user_id,amount_micros) VALUES (?,?,?)',id,creator.id,10_000_000);
   run('INSERT INTO withdrawal_terms (withdrawal_id,policy_version,gross_micros,fee_micros,payout_micros,processing_min_days,processing_max_days) VALUES (?,?,?,?,?,?,?)',id,'withdrawal-usd-v1',10_000_000,1_000_000,9_000_000,3,5);
-  let amount=0;mock.method(finance.stripe!.transfers,'create',async(params:any)=>{amount=params.amount;return{id:'tr_saved_v1_fixture'};});
+  let amount=0;mock.method(finance.stripe!.transfers,'create',async(params:any)=>{amount=params.amount;return{id:'tr_saved_v1_fixture',livemode:true,amount:params.amount,currency:params.currency,destination:params.destination};});
   await request('/api/admin/withdrawals/'+id,{approve:true},admin.cookie);
   assert.equal(amount,900);assert.equal(earnings(creator.id),5_000_000);
   const history=(await request('/api/studio',undefined,creator.cookie)).withdrawals.find((r:any)=>r.id===id);

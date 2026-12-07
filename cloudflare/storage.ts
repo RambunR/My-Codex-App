@@ -14,16 +14,32 @@ async function range(key:string,offset:number,length:number,etag?:string){
   assert(object,404,'MEDIA_UNAVAILABLE','Media file not found.');assert('arrayBuffer'in object,409,'MEDIA_CHANGED','The media changed while loading. Please retry.');return Buffer.from(await object.arrayBuffer());
 }
 interface Box{type:string;start:number;length:number;header:number;data:Buffer}
+const MAX_BOXES=512;
+const MAX_STTS_ENTRIES=200_000;
 function boxes(buffer:Buffer):Box[]{
   const result:Box[]=[];let offset=0;
-  while(offset+8<=buffer.length){let size=buffer.readUInt32BE(offset);let header=8;if(size===1){assert(offset+16<=buffer.length,422,'INVALID_VIDEO','Invalid video metadata.');size=Number(buffer.readBigUInt64BE(offset+8));header=16;}if(size===0)size=buffer.length-offset;
+  while(offset+8<=buffer.length){assert(result.length<MAX_BOXES,422,'INVALID_VIDEO','The video container is too complex.');let size=buffer.readUInt32BE(offset);let header=8;if(size===1){assert(offset+16<=buffer.length,422,'INVALID_VIDEO','Invalid video metadata.');size=Number(buffer.readBigUInt64BE(offset+8));header=16;}if(size===0)size=buffer.length-offset;
     assert(Number.isSafeInteger(size)&&size>=header&&offset+size<=buffer.length,422,'INVALID_VIDEO','Invalid video metadata.');result.push({type:buffer.toString('ascii',offset+4,offset+8),start:offset,length:size,header,data:buffer.subarray(offset+header,offset+size)});offset+=size;}
   return result;
 }
+function sampleTimelineTicks(stblBoxes:Box[]):number{
+  const stts=stblBoxes.find(b=>b.type==='stts');
+  assert(stts&&stts.data.length>=8,422,'INVALID_VIDEO','Sample timing metadata is missing.');
+  const count=stts.data.readUInt32BE(4);
+  assert(count<=MAX_STTS_ENTRIES&&stts.data.length>=8+count*8,422,'INVALID_VIDEO','Invalid sample timing metadata.');
+  let total=0;
+  for(let i=0;i<count;i++){
+    const samples=stts.data.readUInt32BE(8+i*8),delta=stts.data.readUInt32BE(12+i*8);
+    const span=samples*delta;
+    assert(Number.isSafeInteger(span)&&Number.isSafeInteger(total+span),422,'INVALID_VIDEO','Invalid sample timing metadata.');
+    total+=span;
+  }
+  return total;
+}
 interface Timing{ticks:number;scale:number;seconds:number}
 function timing(data:Buffer):Timing{const v=data[0];assert(v===0||v===1,422,'INVALID_VIDEO','Invalid duration metadata.');const scaleOffset=v===1?20:12;const durationOffset=v===1?24:16;assert(data.length>=durationOffset+(v===1?8:4),422,'INVALID_VIDEO','Invalid duration metadata.');const scale=data.readUInt32BE(scaleOffset);const ticks=v===1?Number(data.readBigUInt64BE(durationOffset)):data.readUInt32BE(durationOffset);assert(scale>0&&Number.isSafeInteger(ticks),422,'INVALID_VIDEO','Invalid duration metadata.');return{ticks,scale,seconds:ticks/scale};}
-function trackDuration(track:Box,media:Timing,movieScale:number,kind:string){
-  const edits=boxes(track.data).find(box=>box.type==='edts');if(!edits)return media.seconds;
+function trackDuration(trackBoxes:Box[],media:Timing,movieScale:number,kind:string){
+  const edits=trackBoxes.find(box=>box.type==='edts');if(!edits)return media.seconds;
   const list=boxes(edits.data).find(box=>box.type==='elst');assert(list&&list.data.length>=8,422,'INVALID_VIDEO','Invalid media edit metadata.');
   const data=list.data,version=data[0];assert(version===0||version===1,422,'INVALID_VIDEO','Unsupported media edit metadata.');
   // Browser-ready exports normally use one unit-rate edit to skip encoder
@@ -44,20 +60,28 @@ export async function prepareVideo(key:string,maxSeconds:number|null=MAX_EPISODE
   let offset=0;let moov:Buffer|undefined;let foundFormat=false;let seen=0;
   while(offset+8<=head.size){assert(++seen<=200,422,'INVALID_VIDEO','The video container is too complex.');const header=await range(key,offset,Math.min(16,head.size-offset));let length=header.readUInt32BE(0);const type=header.toString('ascii',4,8);let headerLength=8;if(length===1){assert(header.length>=16,422,'INVALID_VIDEO','Invalid video container.');length=Number(header.readBigUInt64BE(8));headerLength=16;}if(length===0)length=head.size-offset;assert(Number.isSafeInteger(length)&&length>=headerLength&&offset+length<=head.size,422,'INVALID_VIDEO','Invalid video container.');
     if(type==='ftyp')foundFormat=true;
-    if(type==='moov'){assert(length<=4*1024*1024,422,'INVALID_VIDEO','Video metadata is too large.');moov=await range(key,offset+headerLength,length-headerLength);break;}offset+=length;
+    assert(type!=='moof',422,'INVALID_VIDEO','Fragmented MP4 files are not supported. Export a standard MP4 file.');
+    if(type==='moov'){assert(!moov,422,'INVALID_VIDEO','Invalid video container.');assert(length<=4*1024*1024,422,'INVALID_VIDEO','Video metadata is too large.');moov=await range(key,offset+headerLength,length-headerLength);}offset+=length;
   }
   assert(foundFormat&&moov,422,'INVALID_VIDEO','Please upload a browser-ready MP4 or MOV video using H.264 and AAC.');
-  const children=boxes(moov);const movie=children.find(b=>b.type==='mvhd');assert(movie,422,'INVALID_VIDEO','Video duration is missing.');const movieTiming=timing(movie.data);let seconds=movieTiming.seconds;let video=false;
+  const children=boxes(moov);assert(!children.some(b=>b.type==='mvex'),422,'INVALID_VIDEO','Fragmented MP4 files are not supported. Export a standard MP4 file.');
+  const movie=children.find(b=>b.type==='mvhd');assert(movie,422,'INVALID_VIDEO','Video duration is missing.');const movieTiming=timing(movie.data);let seconds=movieTiming.seconds;let video=false;
   for(const track of children.filter(b=>b.type==='trak')){
-    const media=boxes(track.data).find(b=>b.type==='mdia');if(!media)continue;const fields=boxes(media.data);const handler=fields.find(b=>b.type==='hdlr');if(!handler||handler.data.length<12)continue;const kind=handler.data.toString('ascii',8,12);if(kind!=='vide'&&kind!=='soun')continue;
-    const minf=fields.find(b=>b.type==='minf');const stbl=minf&&boxes(minf.data).find(b=>b.type==='stbl');const stsd=stbl&&boxes(stbl.data).find(b=>b.type==='stsd');assert(stsd&&stsd.data.length>=16,422,'INVALID_VIDEO','Video codec metadata is missing.');const codec=stsd.data.toString('ascii',12,16);
-    const mdhd=fields.find(b=>b.type==='mdhd');assert(mdhd,422,'INVALID_VIDEO','Media track duration is missing.');const mediaTiming=timing(mdhd.data);assert(Number.isFinite(mediaTiming.seconds)&&mediaTiming.seconds>0,422,'INVALID_VIDEO','Invalid media track duration.');seconds=Math.max(seconds,trackDuration(track,mediaTiming,movieTiming.scale,kind));
+    const trackBoxes=boxes(track.data);const media=trackBoxes.find(b=>b.type==='mdia');if(!media)continue;const fields=boxes(media.data);const handler=fields.find(b=>b.type==='hdlr');if(!handler||handler.data.length<12)continue;const kind=handler.data.toString('ascii',8,12);if(kind!=='vide'&&kind!=='soun')continue;
+    const minf=fields.find(b=>b.type==='minf');const stbl=minf&&boxes(minf.data).find(b=>b.type==='stbl');const stblBoxes=stbl?boxes(stbl.data):[];const stsd=stblBoxes.find(b=>b.type==='stsd');assert(stsd&&stsd.data.length>=16&&stsd.data.readUInt32BE(4)===1,422,'INVALID_VIDEO','Video codec metadata is missing.');const codec=stsd.data.toString('ascii',12,16);
+    const mdhd=fields.find(b=>b.type==='mdhd');assert(mdhd,422,'INVALID_VIDEO','Media track duration is missing.');const mediaTiming=timing(mdhd.data);assert(Number.isFinite(mediaTiming.seconds)&&mediaTiming.seconds>0,422,'INVALID_VIDEO','Invalid media track duration.');
+    const sttsTicks=sampleTimelineTicks(stblBoxes);
+    // AAC encodes fixed 1024-sample frames, so the final frame in stts can pad
+    // up to one frame past mdhd's exact sample count without extending playback.
+    const effectiveTicks=kind==='soun'&&sttsTicks-mediaTiming.ticks<=2048?mediaTiming.ticks:Math.max(mediaTiming.ticks,sttsTicks);
+    const effectiveTiming:Timing={ticks:effectiveTicks,scale:mediaTiming.scale,seconds:effectiveTicks/mediaTiming.scale};
+    seconds=Math.max(seconds,trackDuration(trackBoxes,effectiveTiming,movieTiming.scale,kind));
     if(kind==='vide'){assert(codec==='avc1'||codec==='avc3',422,'INVALID_VIDEO','Use an H.264 MP4 video. HEVC/AV1 videos must be exported as H.264 first.');video=true;}
     else assert(codec==='mp4a',422,'INVALID_VIDEO','Use AAC audio in your MP4 video.');
   }
   assert(video&&Number.isFinite(seconds)&&seconds>0&&seconds<=MAX_TRACKED_EPISODE_SECONDS,422,'INVALID_VIDEO','This file has no safely readable video duration.');if(maxSeconds!==null)assert(seconds<=maxSeconds,422,'VIDEO_TOO_LONG',`Episodes must be ${maxSeconds/60} minutes or less.`);if(key.startsWith('tmp/'))mime.set(key,'video/mp4');return{path:key,bytes:head.size,duration:seconds};
 }
-export async function prepareCover(key:string){const head=await getRuntime().env.MEDIA.head(key);assert(head&&head.size<=5*1024*1024,422,'INVALID_IMAGE','Covers must be no larger than 5 MB.');const b=await range(key,0,Math.min(16,head.size));let type='';if(b[0]===255&&b[1]===216&&b[2]===255)type='image/jpeg';else if(b.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10])))type='image/png';else if(b.toString('ascii',0,4)==='RIFF'&&b.toString('ascii',8,12)==='WEBP')type='image/webp';assert(type,422,'INVALID_IMAGE','Please use a JPEG, PNG, or WebP cover.');mime.set(key,type);return{path:key,bytes:head.size};}
+export async function prepareCover(key:string){const head=await getRuntime().env.MEDIA.head(key);assert(head&&head.size<=5*1024*1024,422,'INVALID_IMAGE','Covers must be no larger than 5 MB.');const b=await range(key,0,Math.min(16,head.size));let type='';if(b[0]===255&&b[1]===216&&b[2]===255)type='image/jpeg';else if(b.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10])))type='image/png';else if(b.toString('ascii',0,4)==='RIFF'&&b.toString('ascii',8,12)==='WEBP')type='image/webp';assert(type,422,'INVALID_IMAGE','Please use a JPEG, PNG, or WebP cover.');if(key.startsWith('tmp/'))mime.set(key,type);return{path:key,bytes:head.size};}
 export async function putObject(source:string,key:string,contentType:string){const bucket=getRuntime().env.MEDIA;const body=await bucket.get(source);assert(body,404,'MEDIA_UNAVAILABLE','Upload is unavailable.');await bucket.put(key,body.body,{httpMetadata:{contentType:mime.get(source)||contentType}});}
 export async function removeTempFile(key:string){if(!key.startsWith('tmp/'))return;mime.delete(key);await finishInBackground(getRuntime().env.MEDIA.delete(key));}
 export async function deleteObject(key:string){if(!key||key.startsWith('public:')||key.startsWith('demo/'))return;await finishInBackground(getRuntime().env.MEDIA.delete(key));}

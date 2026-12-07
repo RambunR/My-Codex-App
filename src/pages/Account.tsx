@@ -140,7 +140,8 @@ function WalletContent(){
   const wechatAvailable=config.paymentMethods?.wechatPay===true&&config.paymentsMode==='stripe';const useWechat=wechatAvailable&&method==='wechat_pay';
   const freshQuote=useWechat&&wechatQuote?.amountUsdCents===amountCents&&wechatQuote.expiresAt>Date.now()?wechatQuote:null;
   useEffect(()=>{setWechatQuote(null);setQuoteError('');if(!useWechat||!validAmount||!paymentsAvailable)return;let active=true;const controller=new AbortController();const timer=setTimeout(()=>{api<{quote:WechatFundingQuote}>('/api/payments/wechat/quote',{method:'POST',body:JSON.stringify({amount_cents:amountCents}),signal:controller.signal}).then(result=>{if(active)setWechatQuote(result.quote);}).catch(error=>{if(active)setQuoteError(error.message);});},300);return()=>{active=false;clearTimeout(timer);controller.abort();};},[useWechat,amountCents,validAmount,paymentsAvailable,user?.id,quoteRevision]);
-  useEffect(()=>{if(!wechatQuote)return;const timer=setTimeout(()=>setQuoteError(t('wechatRefresh')),Math.max(0,wechatQuote.expiresAt-Date.now()));return()=>clearTimeout(timer);},[wechatQuote]);
+  const reconciled=useRef('');
+  useEffect(()=>{if(!wechatQuote)return;const timer=setTimeout(()=>{setWechatQuote(null);setQuoteError(t('wechatRefresh'));},Math.max(0,wechatQuote.expiresAt-Date.now()));return()=>clearTimeout(timer);},[wechatQuote]);
   const fundingMessage=(key:'walletFundingHint'|'walletFundingRange')=>t(key).replace('{minimum}',usd(minimum*10000)).replace('{maximum}',usd(maximum*10000));
   const amountError=!amount.trim()?'':amountCents===null?(Number(amount)>maximum/100?fundingMessage('walletFundingRange'):t('walletFundingInvalid')):!validAmount?fundingMessage('walletFundingRange'):'';
   const presets=[...new Set(config.walletFunding?.presetAmountsCents||[1000,2500,5000,10000])].filter(value=>Number.isSafeInteger(value)&&value>=1000&&value>=minimum&&value<=maximum);
@@ -149,7 +150,19 @@ function WalletContent(){
   const selectedQuote:FundingCreditQuote|undefined=validAmount&&selectedBonus>0?{amountCents:amountCents!,bonusCents:selectedBonus,totalCreditCents:amountCents!+selectedBonus,currency:'usd'}:undefined;
   const presetLabel=(cents:number,bonus:number)=>bonus?t('walletRewardPresetLabel').replace('{amount}',usd(cents*10000)).replace('{bonus}',usd(bonus*10000)).replace('{total}',usd((cents+bonus)*10000)):`US$${cents/100}`;
   const amountDescription=['wallet-amount-hint',amountError?'wallet-amount-error':'',selectedQuote?'wallet-reward-note':''].filter(Boolean).join(' ');
-  useEffect(()=>{const session=params.get('session_id');if(params.get('checkout')==='cancelled'){toast(t('paymentCancelled'));setParams({}, {replace:true});}if(params.get('checkout')==='success'&&session){setBusy(true);post('/api/payments/reconcile',{session_id:session}).then(async d=>{await refreshUser();refresh();toast(t(d.paid?'paymentSuccess':'paymentProcessing'));}).catch(e=>toast(e.message,true)).finally(()=>{setBusy(false);setParams({}, {replace:true});});}},[params.get('session_id')]);
+  useEffect(()=>{
+    const status=params.get('checkout'),session=params.get('session_id');
+    const clearCheckout=()=>{const next=new URLSearchParams(params);next.delete('checkout');next.delete('session_id');setParams(next,{replace:true});};
+    if(status==='cancelled'){toast(t('paymentCancelled'));clearCheckout();return;}
+    if(status==='success'&&session&&reconciled.current!==session){
+      reconciled.current=session;let active=true;setBusy(true);
+      post('/api/payments/reconcile',{session_id:session})
+        .then(async d=>{await refreshUser();if(!active)return;refresh();toast(t(d.paid?'paymentSuccess':'paymentProcessing'));})
+        .catch(e=>{if(active)toast((e as Error).message,true);})
+        .finally(()=>{if(!active)return;setBusy(false);clearCheckout();});
+      return()=>{active=false;};
+    }
+  },[params.get('checkout'),params.get('session_id')]);
   useEffect(()=>refresh(),[user?.wallet_micros,user?.publisher_active]);
   const topUp=async()=>{if(!validAmount||!paymentsAvailable||busy||useWechat&&!freshQuote)return;setBusy(true);try{await checkout('funding',amountCents!,undefined,undefined,undefined,wechatAvailable?{method:useWechat?'wechat_pay':'card',...(freshQuote?{fundingQuoteId:freshQuote.id}:{})}:undefined);}catch(e){if(e instanceof ApiError&&['WECHAT_QUOTE_EXPIRED','WECHAT_QUOTE_USED'].includes(e.code)){setWechatQuote(null);setQuoteRevision(value=>value+1);toast(t('wechatRefresh'),true);}else toast((e as Error).message,true);}finally{setBusy(false);}};
   const kind=(s:string):Key=>({funding:'addFunds',funding_bonus:'walletRewardLedgerTitle',unlock:'unlock',earning:'earnings',activation:'dramioPass',withdrawal:'requestPayout',withdrawal_refund:'requestPayout'}[s] as Key)||'transactionHistory';
@@ -190,12 +203,13 @@ function EmailVerificationPanel(){
 }
 interface AccountIdentities {wechat?:{linked:boolean};google:{linked:boolean;email?:string};apple?:{linked:boolean;email?:string};password:boolean}
 function AccountContent(){
-  const{user,setUser,toast,config}=useApp();const{locale,setLocale,t}=useI18n();const[name,setName]=useState(user?.name||'');const[language,setLanguage]=useState(locale);const[busy,setBusy]=useState(false);const navigate=useNavigate();const[params,setParams]=useSearchParams();
+  const{user,setUser,toast,config}=useApp();const{locale,setLocale,t}=useI18n();const[name,setName]=useState(user?.name||'');const[language,setLanguage]=useState(locale);const[busy,setBusy]=useState(false);const[loggingOut,setLoggingOut]=useState(false);const navigate=useNavigate();const[params,setParams]=useSearchParams();
+  useEffect(()=>{setLanguage(locale);},[locale]);
   const googleEnabled=!!config.auth?.google;const appleEnabled=!!config.auth?.apple;const wechatEnabled=!!config.auth?.wechat;const identities=useApi<AccountIdentities>(googleEnabled||appleEnabled||wechatEnabled?'/api/account/identities':undefined);
   const[linkOpen,setLinkOpen]=useState(false);const[linkProvider,setLinkProvider]=useState<'google'|'apple'|'wechat'>('google');const[linkPassword,setLinkPassword]=useState('');const[linkBusy,setLinkBusy]=useState(false);const[linkError,setLinkError]=useState('');
   useEffect(()=>{const error=params.get('error');if(error||params.get('google')==='linked'||params.get('apple')==='linked'||params.get('wechat')==='linked'){toast(error?t(googleErrorKeys[error]||'googleFailed'):t(params.get('wechat')==='linked'?'wechatConnected':params.get('apple')==='linked'?'appleLinkedSuccess':'googleLinkedSuccess'),!!error);const clean=new URLSearchParams(params);clean.delete('error');clean.delete('google');clean.delete('apple');clean.delete('wechat');setParams(clean,{replace:true});}},[params.get('error'),params.get('google'),params.get('apple'),params.get('wechat')]);
   const save=async(e:FormEvent)=>{e.preventDefault();setBusy(true);try{const d=await api('/api/account',{method:'PATCH',body:JSON.stringify({name,language})});setUser(d.user);setLocale(language);toast(t('savedSuccess'));}catch(e){toast((e as Error).message,true);}finally{setBusy(false);}};
-  const logout=async()=>{await post('/api/auth/logout');setUser(null);navigate('/');};
+  const logout=async()=>{if(loggingOut)return;setLoggingOut(true);try{await post('/api/auth/logout');setUser(null);navigate('/');}catch(e){toast((e as Error).message,true);}finally{setLoggingOut(false);}};
   const install=async()=>{const event=(window as any).aidramioInstallEvent;if(event){await event.prompt();const result=await event.userChoice;(window as any).aidramioInstallEvent=null;if(result.outcome==='accepted')toast(t('done'));}else toast(t('installHint'));};
   const connectProvider=async(e:FormEvent)=>{e.preventDefault();setLinkBusy(true);setLinkError('');try{const result=await post<{url:string}>(`/api/auth/${linkProvider}/link`,{password:linkPassword,next:'/account',language:locale});setLinkPassword('');window.location.assign(result.url);}catch(error){setLinkError(error instanceof ApiError&&['INVALID_LOGIN','INVALID_PASSWORD'].includes(error.code)?t('googleLinkInvalidPassword'):t(linkProvider==='wechat'?'wechatFailed':linkProvider==='apple'?'appleFailed':'googleFailed'));setLinkBusy(false);}};
   const closeLink=()=>{if(!linkBusy){setLinkOpen(false);setLinkPassword('');setLinkError('');}};

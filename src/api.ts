@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState, type SetStateAction } from 'react';
 import { API_SITE_ORIGIN, PUBLIC_SITE_ORIGIN } from '../shared/site-origins';
 
 function configuredOrigin(value:string|undefined,fallback:string){
@@ -15,10 +15,12 @@ const browserOrigin=()=>typeof window==='undefined'?'':window.location.origin;
 const apiPath=(path:string)=>path==='/api'||path.startsWith('/api/');
 
 export function apiUrl(value:string,origin=browserOrigin()){
-  if(origin!==publicSiteOrigin||!apiPath(value))return value;
-  const target=new URL(value,apiSiteOrigin);
-  // Reject URL normalization that would escape the API namespace.
-  return target.origin===apiSiteOrigin&&apiPath(target.pathname)?target.href:value;
+  if(!apiPath(value))return value;
+  const base=origin===publicSiteOrigin?apiSiteOrigin:(origin||publicSiteOrigin);
+  const target=new URL(value,base);
+  // Reject URL normalization that would escape the API namespace or origin.
+  if(target.origin!==base||!apiPath(target.pathname))throw new Error('Invalid API path.');
+  return origin===publicSiteOrigin?target.href:`${target.pathname}${target.search}${target.hash}`;
 }
 function trustedApiUrl(value:string){
   try{const url=new URL(value,browserOrigin()||publicSiteOrigin);return url.origin===apiSiteOrigin&&apiPath(url.pathname);}catch{return false;}
@@ -35,8 +37,27 @@ export async function api<T=any>(url:string,options:RequestInit={}) :Promise<T>{
 }
 export const post=<T=any>(url:string,body:unknown={})=>api<T>(url,{method:'POST',body:JSON.stringify(body)});
 export function useApi<T>(url:string|undefined){
-  const [data,setData]=useState<T>();const [error,setError]=useState<Error>();const [loading,setLoading]=useState(true);
+  const [state,setState]=useState<{url?:string;data?:T;error?:Error}>({});const [loading,setLoading]=useState(!!url);
   const [revision,setRevision]=useState(0);
-  useEffect(()=>{if(!url){setLoading(false);return;}let active=true;setLoading(true);setError(undefined);api<T>(url).then(d=>{if(active)setData(d);}).catch(e=>{if(active)setError(e);}).finally(()=>{if(active)setLoading(false);});return()=>{active=false;};},[url,revision]);
-  const refresh=useCallback(()=>setRevision(x=>x+1),[]);return{data,error,loading,refresh,setData};
+  useEffect(()=>{
+    if(!url){setState({});setLoading(false);return;}
+    let active=true;const controller=new AbortController();
+    setLoading(true);
+    setState(current=>current.url===url?{url,data:current.data}:{url});
+    api<T>(url,{signal:controller.signal})
+      .then(d=>{if(active)setState({url,data:d});})
+      .catch(e=>{if(active&&!(e instanceof DOMException&&e.name==='AbortError'))setState(current=>({url,data:current.url===url?current.data:undefined,error:e}));})
+      .finally(()=>{if(active)setLoading(false);});
+    return()=>{active=false;controller.abort();};
+  },[url,revision]);
+  const refresh=useCallback(()=>setRevision(x=>x+1),[]);
+  const setData=useCallback((update:SetStateAction<T|undefined>)=>{
+    setState(current=>{
+      const currentData=current.url===url?current.data:undefined;
+      const next=typeof update==='function'?(update as (prev:T|undefined)=>T|undefined)(currentData):update;
+      return{...current,url,data:next};
+    });
+  },[url]);
+  const matched=!!url&&state.url===url;
+  return{data:matched?state.data:undefined,error:matched?state.error:undefined,loading:url?loading||!matched:false,refresh,setData};
 }

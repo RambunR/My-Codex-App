@@ -77,9 +77,10 @@ export function SuggestedHero({suggestions,fallback}:{suggestions:Series[];fallb
   },[settleTransition]);
   useEffect(()=>{
     const releasePointer=(event:PointerEvent)=>{if(heldPointers.current.delete(event.pointerId))setPointerPaused(heldPointers.current.size>0);};
+    const clearHeld=()=>{if(heldPointers.current.size){heldPointers.current.clear();setPointerPaused(false);}};
     const loseFocus=()=>{heldPointers.current.clear();setPointerPaused(false);setHoverPaused(false);};
-    window.addEventListener('pointerup',releasePointer);window.addEventListener('pointercancel',releasePointer);window.addEventListener('blur',loseFocus);
-    return()=>{window.removeEventListener('pointerup',releasePointer);window.removeEventListener('pointercancel',releasePointer);window.removeEventListener('blur',loseFocus);};
+    window.addEventListener('pointerup',releasePointer);window.addEventListener('pointercancel',releasePointer);window.addEventListener('contextmenu',clearHeld);window.addEventListener('dragstart',clearHeld);window.addEventListener('blur',loseFocus);
+    return()=>{window.removeEventListener('pointerup',releasePointer);window.removeEventListener('pointercancel',releasePointer);window.removeEventListener('contextmenu',clearHeld);window.removeEventListener('dragstart',clearHeld);window.removeEventListener('blur',loseFocus);};
   },[]);
   const rotating=suggestions.length>1&&!pointerPaused&&!hoverPaused&&!focusPaused&&!hidden&&!reducedMotion;
   useEffect(()=>{
@@ -111,7 +112,7 @@ export function SuggestedHero({suggestions,fallback}:{suggestions:Series[];fallb
   const holdPointer=(event:ReactPointerEvent<HTMLElement>)=>{
     if(suggestions.length<2)return;
     const selectingSynopsis=event.target instanceof Element&&event.target.closest('.hero-synopsis');
-    if(event.pointerType!=='touch'&&!selectingSynopsis)return;
+    if(event.pointerType!=='touch'&&(!selectingSynopsis||event.button!==0))return;
     heldPointers.current.add(event.pointerId);
     setPointerPaused(true);
     settleTransition();
