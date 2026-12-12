@@ -94,7 +94,7 @@
   .footer .footer-brand{width:100%;flex-wrap:wrap;gap:10px}
   .footer .footer-brand>span{font-size:12px;line-height:1.6;margin:0}
   .footer nav{width:100%;margin:0;flex-wrap:wrap;justify-content:flex-start;gap:4px 18px;font-size:13px}
-  .footer nav>a,.footer nav>button{display:inline-flex;align-items:center;min-height:44px;font-size:13px;padding:0}
+  .footer nav>a,.footer nav>button{display:inline-flex;align-items:center;justify-content:center;min-width:44px;min-height:44px;font-size:13px;padding:0 4px}
   .footer .footer-company{align-items:flex-start;flex-direction:column;gap:4px}
   .footer-company strong{font-size:14px}
   .footer-company a{display:inline-flex;align-items:center;min-height:44px;font-size:14px;max-width:100%}

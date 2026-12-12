@@ -1,4 +1,6 @@
 import {registerDriveImportApi} from './drive-import-api.js';
+import {registerContentReports} from './content-reports.js';
+import {registerAdminOps} from './admin-ops.js';
 import {registerLuckyDraw} from './lucky-draw.js';
 import {hasLuckyDrawAccess} from './lucky-draw-access.js';
 import {registerWechatAuth,wechatAuthEnabled} from './wechat-auth.js';
@@ -245,7 +247,14 @@ export function createApp() {
   app.get('/api/series/:id', (req,res) => {
     assertSeriesAvailable(id(req),{viewerId:req.user?.id,allowOwnerPreview:true});
     const s = one(`${catalogSelect} WHERE s.id=?`,id(req))!;
-    const episodes = all(`SELECT e.id,e.series_id,e.title,e.number,${episodeDurationSql('e')} AS duration,e.bytes,(SELECT COUNT(*) FROM playback_sessions p WHERE p.episode_id=e.id AND p.counted_view=1) AS views,${episodeFreeSql()} AS free FROM episodes e JOIN series s ON s.id=e.series_id WHERE e.series_id=? ORDER BY e.number`,id(req)).map(e => ({...e,free:!!e.free,unlocked:canWatch(req.user?.id,{...e,creator_id:s.creator_id})}));
+    const viewerId = req.user?.id ?? null;
+    const progressByEpisode = viewerId
+      ? new Map(all<{episode_id:string;seconds:number;updated_at:string}>('SELECT p.episode_id,p.seconds,p.updated_at FROM progress p JOIN episodes e ON e.id=p.episode_id WHERE p.user_id=? AND e.series_id=?',viewerId,id(req)).map(row=>[row.episode_id,row]))
+      : null;
+    const episodes = all(`SELECT e.id,e.series_id,e.title,e.number,${episodeDurationSql('e')} AS duration,e.bytes,(SELECT COUNT(*) FROM playback_sessions p WHERE p.episode_id=e.id AND p.counted_view=1) AS views,${episodeFreeSql()} AS free FROM episodes e JOIN series s ON s.id=e.series_id WHERE e.series_id=? ORDER BY e.number`,id(req)).map(e => {
+      const saved = progressByEpisode?.get(e.id);
+      return {...e,free:!!e.free,unlocked:canWatch(req.user?.id,{...e,creator_id:s.creator_id}),...(saved?{progress_seconds:Number(saved.seconds)||0,progress_updated_at:saved.updated_at}:{})};
+    });
     res.json({ series: serializeSeries(s,req.user?.id), episodes });
   });
   app.get('/api/series/:id/cover', async (req,res) => {
@@ -253,6 +262,8 @@ export function createApp() {
     if (s.cover_key.startsWith('public:')) { res.redirect(s.cover_key.slice(7)); return; } await serveObject(s.cover_key,req,res,'image/webp');
   });
   registerSeriesComments(app);
+  registerContentReports(app);
+  registerAdminOps(app);
   app.post('/api/series/:id/save', requireAuth, (req,res) => {
     assertSeriesAvailable(id(req));
     const saved = one('SELECT 1 FROM saves WHERE user_id=? AND series_id=?',req.user!.id,id(req));
@@ -520,7 +531,7 @@ export function createApp() {
   });
   app.get('/api/admin', requireAdmin, (_req,res) => res.json({
     stats:{users:one('SELECT COUNT(*) AS n FROM users')!.n,publishers:one(`SELECT COUNT(*) AS n FROM users WHERE publisher_active=1${usingTestPaymentState()?' OR EXISTS(SELECT 1 FROM test_accounts t WHERE t.user_id=users.id AND t.publisher_active=1)':''}`)!.n,
-      sales:one(`SELECT COUNT(*) AS n,COALESCE(SUM(price_micros),0) AS gross_micros,COALESCE(SUM(platform_micros),0) AS platform_micros FROM ${purchaseTable()}`),activation_hkd:one(`SELECT COALESCE(SUM(amount_cents),0)/100.0 AS n FROM ${paymentTable()} WHERE kind='activation' AND status='paid'`)!.n},
+      sales:one(`SELECT COUNT(*) AS n,COALESCE(SUM(price_micros),0) AS gross_micros,COALESCE(SUM(platform_micros),0) AS platform_micros FROM ${purchaseTable()}`),activation_hkd:one(`SELECT COALESCE(SUM(amount_cents),0)/100.0 AS n FROM ${paymentTable()} WHERE kind='activation' AND status='paid'`)!.n,open_reports:one("SELECT COUNT(*) AS n FROM content_reports WHERE status='open'")!.n},
     storageRequests:all('SELECT r.*,u.name,u.email,u.quota_bytes,u.used_bytes FROM storage_requests r JOIN users u ON u.id=r.user_id ORDER BY r.created_at DESC'),
     withdrawals:stripeTestPayments()?[]:all(`SELECT w.*,u.name,u.email,u.stripe_account_id,${WITHDRAWAL_TERMS_SQL} FROM withdrawals w JOIN users u ON u.id=w.user_id LEFT JOIN withdrawal_terms wt ON wt.withdrawal_id=w.id ORDER BY w.created_at DESC`),
     users:all('SELECT id,name,email,role,publisher_active,quota_bytes,used_bytes FROM users ORDER BY created_at DESC LIMIT 200').map(user=>{const current=usingTestPaymentState()?{...user,role:getUser(user.id)!.role,publisher_active:getUser(user.id)!.publisher_active}:user;return{...current,storage_unlimited:current.role==='admin'};}),

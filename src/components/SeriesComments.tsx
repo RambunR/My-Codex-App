@@ -1,6 +1,7 @@
 import {useCallback,useEffect,useRef,useState,type FormEvent} from 'react';
 import {Link,useLocation} from 'react-router-dom';
-import {Heart,LogIn,Trash2} from 'lucide-react';
+import {Flag,Heart,LogIn,Trash2} from 'lucide-react';
+import {ReportModal} from './ReportModal';
 import {isSeriesCommentBodyValid,SERIES_COMMENT_MAX_LENGTH,type SeriesComment,type SeriesCommentLike,type SeriesCommentsPage} from '../../shared/series-comments-schema';
 import {api,ApiError} from '../api';
 import {useApp} from '../context';
@@ -49,6 +50,7 @@ function Discussion({seriesId,signedIn,signIn}:{seriesId:string;signedIn:boolean
   const [postError,setPostError]=useState<Key|null>(null);
   const [notice,setNotice]=useState<Key|null>(null);
   const [deleteTarget,setDeleteTarget]=useState<SeriesComment|null>(null);
+  const [reportTarget,setReportTarget]=useState<SeriesComment|null>(null);
   const [rowStatuses,setRowStatuses]=useState<Partial<Record<number,Key|'pending'>>>({});
   const scope=useRef<AbortController|null>(null);
   const loadingPage=useRef(false);
@@ -209,6 +211,7 @@ function Discussion({seriesId,signedIn,signIn}:{seriesId:string;signedIn:boolean
                 <span id={`series-comment-likes-${comment.id}`}>{count}</span>
               </Link>}
             {comment.isOwn&&<button type="button" className="series-comment-action series-comment-delete" title={t('commentDelete')} onClick={()=>openDelete(comment)} disabled={status==='pending'} aria-label={t('commentDelete')}><Trash2 size={16} aria-hidden="true"/></button>}
+            {!comment.isOwn&&signedIn&&<button type="button" className="series-comment-action comment-report-btn" title={t('reportAction')} onClick={()=>setReportTarget(comment)} aria-label={t('reportCommentTitle')}><Flag size={14} aria-hidden="true"/></button>}
           </div>
           {!comment.isOwn&&status&&status!=='pending'&&<p className="form-error" role="alert">{t(status)}</p>}
         </article></li>;
@@ -228,5 +231,6 @@ function Discussion({seriesId,signedIn,signIn}:{seriesId:string;signedIn:boolean
         <Button className="button secondary danger-text" type="button" busy={deleteStatus==='pending'} onClick={()=>deleteTarget&&void updateComment(deleteTarget,'delete')}>{t('commentDelete')}</Button>
       </div>
     </Modal>
+    <ReportModal open={!!reportTarget} onClose={()=>setReportTarget(null)} targetType="comment" seriesId={seriesId} commentId={reportTarget?.id} subjectLabel={reportTarget?.body}/>
   </>;
 }

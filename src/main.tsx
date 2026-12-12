@@ -18,7 +18,7 @@ import {PageRecovery} from './components/PageRecovery';
 installPageLoadRecovery();
 const Studio=lazy(()=>loadPageModule(()=>import('./pages/Studio')).then(module=>({default:module.Studio})));
 const SeriesEditor=lazy(()=>loadPageModule(()=>import('./pages/Studio')).then(module=>({default:module.SeriesEditor})));
-const Admin=lazy(()=>loadPageModule(()=>import('./pages/Studio')).then(module=>({default:module.Admin})));
+const Admin=lazy(()=>loadPageModule(()=>import('./pages/Admin')).then(module=>({default:module.Admin})));
 window.addEventListener('beforeinstallprompt',event=>{event.preventDefault();(window as any).aidramioInstallEvent=event;});
 window.addEventListener('appinstalled',()=>{(window as any).aidramioInstallEvent=null;});
 
