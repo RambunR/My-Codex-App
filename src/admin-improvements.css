@@ -1,4 +1,4 @@
-.admin-count-badge{display:inline-flex;align-items:center;justify-content:center;min-width:20px;height:20px;padding:0 6px;border-radius:999px;background:#ef5f86;color:#fff;font-size:11px;font-weight:700;margin-inline-start:6px}
+.admin-count-badge{display:inline-flex;align-items:center;justify-content:center;min-width:20px;height:20px;padding:0 6px;border-radius:999px;background:#c83760;color:#fff;font-size:11px;font-weight:700;margin-inline-start:6px}
 .admin-subtabs{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px}
 .admin-subtabs button{display:inline-flex;align-items:center;gap:6px;padding:8px 14px;border-radius:10px;border:1px solid var(--line);background:#ffffff08;color:#c9bfd6;font-size:12px;font-weight:600}
 .admin-subtabs button.active{background:#c7a5ff22;border-color:#c7a5ff55;color:#fff}

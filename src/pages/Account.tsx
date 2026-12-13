@@ -183,6 +183,7 @@ function WalletContent(){
         {useWechat&&<div className="wechat-quote" aria-live="polite">{freshQuote?<><strong>{t('wechatCharge').replace('{amount}',`HK$${(freshQuote.amountHkdCents/100).toFixed(2)}`)}</strong><p>{t('wechatCredit').replace('{amount}',(freshQuote.amountUsdCents/100).toFixed(2))}</p><p>{t('wechatRate').replace('{rate}',String(freshQuote.rateMicros/1_000_000))}</p><p>{t('wechatConversion')}</p></>:quoteError?<><p className="form-error" role="alert">{quoteError}</p><button type="button" className="button secondary small" disabled={busy} onClick={()=>setQuoteRevision(value=>value+1)}>{t('retry')}</button></>:validAmount?<p>{t('loading')}</p>:null}</div>}
         {selectedQuote&&<FundingReward quote={selectedQuote} noteId="wallet-reward-note"/>}
         <Button className="button primary wide" busy={busy} disabled={!validAmount||!paymentsAvailable||useWechat&&!freshQuote} onClick={topUp}><Plus size={17}/>{t('addFunds')}{amountCents!==null&&<> · {useWechat&&freshQuote?`HK$${(freshQuote.amountHkdCents/100).toFixed(2)}`:usd(amountCents*10000)}</>}</Button>
+        <p className="field-hint">{t('zeroSubscriptionNote')}</p>
         {(config.paymentsMode==='demo'||config.paymentsTestMode)&&<p className="payment-disclosure"><ShieldCheck size={14}/>{t(config.paymentsTestMode?'stripeTestPaymentBody':'testPaymentBody')}</p>}
         {!paymentsAvailable&&!user?.payment_review&&<p className="form-error">{t('paymentUnavailable')}</p>}
       </section>

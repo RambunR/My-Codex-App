@@ -62,7 +62,7 @@ function UnlockSession({onClose,series,onUnlocked,returnTo,portalTarget,user}:Pr
         {currentQuote.episode_count>0?<><p className="series-unlock-description">{t('seriesUnlockBody').replace('{count}',String(currentQuote.episode_count))}</p><p className="series-unlock-exclusions">{t('seriesUnlockOwned')}</p></>:<p className="series-unlock-complete" role="status"><Check size={19}/>{t('seriesUnlockAlready')}</p>}
         <div className="checkout-total series-unlock-total"><span>{t('seriesUnlockTotal')}</span><strong>{usd(currentQuote.total_micros)}</strong></div>
         <div className="balance-row series-unlock-wallet"><span><Wallet size={16}/>{t('balance')}</span><span>{usd(user.wallet_micros)}</span></div>
-        {currentQuote.episode_count>0&&<p className="series-unlock-scope">{t('seriesUnlockScope')}</p>}
+        {currentQuote.episode_count>0&&<><p className="series-unlock-scope">{t('seriesUnlockScope')}</p><p className="field-hint">{t('zeroSubscriptionNote')}</p></>}
         {currentQuote.episode_count>0&&<div className="revenue-note"><Sparkles size={16}/>{t('creatorShare')}</div>}
         {failure&&<p className="form-error" role="alert">{failure}</p>}
         {currentQuote.episode_count===0?<button className="button secondary wide" onClick={close}>{t('close')}</button>:insufficient?<Link to={walletUrl} className="button primary wide series-unlock-topup" onClick={close}><Wallet size={17}/>{t('insufficientFunds')}<ArrowRight size={17}/></Link>:<Button className="button primary wide series-unlock-confirm" busy={busy} onClick={()=>void purchase()}><LockKeyhole size={17}/>{t('seriesUnlockConfirm')} · {usd(currentQuote.total_micros)}</Button>}

@@ -1,0 +1,70 @@
+name: Build Mobile Apps (Android & iOS)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'src/**'
+      - 'shared/**'
+      - 'public/**'
+      - 'mobile/**'
+      - '.github/workflows/build-mobile.yml'
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: 'npm'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+      - name: Install web dependencies & build client
+        run: |
+          npm ci
+          npm run build:cloudflare
+      - name: Sync Capacitor Android
+        working-directory: mobile
+        run: |
+          npm install
+          npx cap sync android
+      - name: Build Android Debug APK & Release AAB
+        working-directory: mobile/android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug bundleRelease
+      - name: Upload Android artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: lingying-android
+          path: |
+            mobile/android/app/build/outputs/apk/debug/*.apk
+            mobile/android/app/build/outputs/bundle/release/*.aab
+
+  ios:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: 'npm'
+      - name: Install web dependencies & build client
+        run: |
+          npm ci
+          npm run build:cloudflare
+      - name: Sync Capacitor iOS & install CocoaPods
+        working-directory: mobile
+        run: |
+          npm install
+          npx cap sync ios
+          cd ios/App && pod install
+      - name: Build iOS App (unsigned simulator/archive validation)
+        working-directory: mobile/ios/App
+        run: |
+          xcodebuild -workspace App.xcworkspace -scheme App -configuration Release -sdk iphoneos CODE_SIGNING_ALLOWED=NO build

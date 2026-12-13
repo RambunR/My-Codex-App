@@ -1,19 +1,20 @@
 import type {Env} from './runtime';
 import {selectStripeSettings} from '../shared/stripe-settings';
-export const config={wechatAppId:'',wechatAppSecret:'',wechatPayEnabled:false,testPayoutsEnabled:false,testPayoutAccount:'',testConnectWebhook:'',port:8080,production:true,sandbox:false,stripeTestMode:false,payoutsEnabled:false,stripeAutoConfigureWebhook:false,passPromotionEnabled:false,publicUrl:'',stripeSiteOrigin:'',platformOwnerUserId:'',platformAdminEmailHash:'',platformAdditionalAdminEmailHash:'',officialCreatorName:'LingYingDrama Offical',appUrl:'https://aidramio.example',dataDir:'/tmp',payments:'disabled',usdToHkd:7.8,...selectStripeSettings({},false),driveImportCredentials:'',googleClientId:'',googleClientSecret:'',appleClientId:'',appleTeamId:'',appleKeyId:'',applePrivateKey:'',resendApiKey:'',mailFrom:'',mailProvider:'auto',cloudflareEmailAccountId:'',cloudflareEmailApiToken:'',cloudflareEmailBinding:undefined as Env['ACCOUNT_EMAIL'],seed:false,ffmpeg:'',ffprobe:'',runtime:'cloudflare',videoFormats:['mp4','mov','m4v']};
+export const config={wechatAppId:'',wechatAppSecret:'',wechatPayEnabled:false,testPayoutsEnabled:false,testPayoutAccount:'',testConnectWebhook:'',port:8080,production:true,sandbox:false,stripeTestMode:false,payoutsEnabled:false,stripeAutoConfigureWebhook:false,passPromotionEnabled:false,fundingRewardsEnabled:true,publicUrl:'',stripeSiteOrigin:'',platformOwnerUserId:'',platformAdminEmailHash:'',platformAdditionalAdminEmailHash:'',officialCreatorName:'LingYing Official',appUrl:'https://aidramio.example',dataDir:'/tmp',payments:'disabled',usdToHkd:7.8,...selectStripeSettings({},false),driveImportCredentials:'',googleClientId:'',googleClientSecret:'',appleClientId:'',appleTeamId:'',appleKeyId:'',applePrivateKey:'',resendApiKey:'',mailFrom:'',mailProvider:'auto',cloudflareEmailAccountId:'',cloudflareEmailApiToken:'',cloudflareEmailBinding:undefined as Env['ACCOUNT_EMAIL'],seed:false,ffmpeg:'',ffprobe:'',runtime:'cloudflare',videoFormats:['mp4','mov','m4v']};
 export function configure(env:Env){
   config.testPayoutsEnabled=env.STRIPE_TEST_PAYOUTS_ENABLED==='true';
   config.testPayoutAccount=env.STRIPE_TEST_PAYOUT_ACCOUNT_ID||'';
   config.testConnectWebhook=env.STRIPE_TEST_CONNECT_WEBHOOK_SECRET||'';
   config.production=env.ENVIRONMENT!=='development';config.payments=env.PAYMENTS_MODE||'disabled';
   config.sandbox=env.ENVIRONMENT==='sandbox';
-  config.platformOwnerUserId=env.PLATFORM_OWNER_USER_ID||'';config.officialCreatorName=env.OFFICIAL_CREATOR_NAME||'LingYingDrama Offical';
+  config.platformOwnerUserId=env.PLATFORM_OWNER_USER_ID||'';config.officialCreatorName=env.OFFICIAL_CREATOR_NAME||'LingYing Official';
   config.platformAdminEmailHash=env.PLATFORM_ADMIN_EMAIL_SHA256||'';
   config.platformAdditionalAdminEmailHash=env.PLATFORM_ADDITIONAL_ADMIN_EMAIL_SHA256||'';
   config.stripeTestMode=env.STRIPE_TEST_MODE==='true';
   config.payoutsEnabled=env.PAYOUTS_ENABLED==='true'||!config.production&&env.PAYOUTS_ENABLED!=='false';
   config.stripeAutoConfigureWebhook=env.STRIPE_AUTO_CONFIGURE_WEBHOOK==='true';
   config.passPromotionEnabled=env.PASS_PROMOTION_ENABLED==='true';
+  config.fundingRewardsEnabled=env.FUNDING_REWARDS_ENABLED!=='false';
   if(config.production&&config.payments==='demo')throw new Error('Demo payments are prohibited in a deployed application.');
   Object.assign(config,selectStripeSettings(env,config.stripeTestMode));
   config.wechatAppId=env.WECHAT_APP_ID||'';config.wechatAppSecret=env.WECHAT_APP_SECRET||'';

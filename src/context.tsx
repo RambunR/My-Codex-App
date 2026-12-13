@@ -2,6 +2,7 @@ import type {CheckoutChoice} from '../shared/wechat-pay';
 import { createContext,useContext,useEffect,useState,type ReactNode } from 'react';
 import { Check, AlertCircle, X, ShieldCheck } from 'lucide-react';
 import { api,post } from './api';
+import { isNativeApp, openExternalUrl } from './native';
 import type { User } from '../shared/config';
 import type {CreatorPassConsent} from '../shared/creator-pass-consent';
 import { useI18n } from './i18n';
@@ -18,9 +19,16 @@ export function AppProvider({children}:{children:ReactNode}){
   const[toasts,setToasts]=useState<Toast[]>([]);const[payment,setPayment]=useState<Checkout|null>(null);const[busy,setBusy]=useState(false);
   const refreshUser=async()=>{const d=await api('/api/auth/me');setUser(d.user);};
   useEffect(()=>{Promise.all([api('/api/auth/me').then(d=>setUser(d.user)),api<AppConfig>('/api/config').then(setConfig)]).catch(()=>{}).finally(()=>setReady(true));},[]);
+  useEffect(()=>{
+    if(!isNativeApp())return;
+    const sync=()=>{if(document.visibilityState==='visible')void refreshUser().catch(()=>{});};
+    document.addEventListener('visibilitychange',sync);
+    window.addEventListener('focus',sync);
+    return()=>{document.removeEventListener('visibilitychange',sync);window.removeEventListener('focus',sync);};
+  },[]);
   useDefaultSearchMetadata(locale,!!config.sandbox);
   const toast=(message:string,error=false)=>{const id=Date.now()+Math.random();setToasts(v=>[...v.slice(-2),{id,message,error}]);window.setTimeout(()=>setToasts(v=>v.filter(x=>x.id!==id)),5500);};
-  const checkout=async(kind:'activation'|'funding',cents=1000,promoCode?:string,promoRevision?:number,consent?:CreatorPassConsent,choice?:CheckoutChoice)=>{if(user?.payment_review)throw new Error(t('paymentReviewTitle'));if(config.paymentsMode==='disabled'||config.paymentsReady===false)throw new Error(t('paymentUnavailable'));const result=await post<Checkout>('/api/payments/checkout',{kind,amount_cents:cents,language:locale,...(choice?{payment_method:choice.method,...(choice.fundingQuoteId?{funding_quote_id:choice.fundingQuoteId}:{})}:{}),...(kind==='activation'&&consent?{creator_consent:consent}:{}),...(kind==='activation'&&promoCode?{promo_code:promoCode,...(promoRevision===undefined?{}:{promo_revision:promoRevision})}:{})});if(result.url){window.location.assign(result.url);return;}if(result.alreadyPaid){await refreshUser();toast(t('paymentSuccess'));return;}setPayment(result);};
+  const checkout=async(kind:'activation'|'funding',cents=1000,promoCode?:string,promoRevision?:number,consent?:CreatorPassConsent,choice?:CheckoutChoice)=>{if(user?.payment_review)throw new Error(t('paymentReviewTitle'));if(config.paymentsMode==='disabled'||config.paymentsReady===false)throw new Error(t('paymentUnavailable'));const result=await post<Checkout>('/api/payments/checkout',{kind,amount_cents:cents,language:locale,...(choice?{payment_method:choice.method,...(choice.fundingQuoteId?{funding_quote_id:choice.fundingQuoteId}:{})}:{}),...(kind==='activation'&&consent?{creator_consent:consent}:{}),...(kind==='activation'&&promoCode?{promo_code:promoCode,...(promoRevision===undefined?{}:{promo_revision:promoRevision})}:{})});if(result.url){await openExternalUrl(result.url);return;}if(result.alreadyPaid){await refreshUser();toast(t('paymentSuccess'));return;}setPayment(result);};
   const confirmDemo=async()=>{if(!payment?.paymentId)return;setBusy(true);try{const d=await post(`/api/payments/${payment.paymentId}/demo-confirm`);setUser(d.user);setPayment(null);toast(t('paymentSuccess'));}catch(e){toast((e as Error).message,true);}finally{setBusy(false);}};
   const paymentFunding=payment?.currency==='usd'&&validFundingCreditQuote(payment.funding)&&payment.funding.amountCents===payment.amount_cents?payment.funding:undefined;
   return <Context.Provider value={{user,ready,config,setUser,refreshUser,toast,checkout}}>{children}

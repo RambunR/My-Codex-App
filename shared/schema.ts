@@ -18,6 +18,7 @@ import {EPISODE_LIMITS_SCHEMA} from './episode-limits-schema.js';
 import {DRIVE_IMPORT_SCHEMA} from './drive-import-schema.js';
 import {SERIES_COMMENTS_SCHEMA} from './series-comments-schema.js';
 import {CONTENT_REPORTS_SCHEMA} from './content-reports-schema.js';
+import {NATIVE_SYNC_SCHEMA} from './native-sync-schema.js';
 
 export const DATABASE_SCHEMA = `
 CREATE TABLE IF NOT EXISTS users (
@@ -298,4 +299,5 @@ ${EPISODE_LIMITS_SCHEMA}
 ${DRIVE_IMPORT_SCHEMA}
 ${SERIES_COMMENTS_SCHEMA}
 ${CONTENT_REPORTS_SCHEMA}
+${NATIVE_SYNC_SCHEMA}
 `;

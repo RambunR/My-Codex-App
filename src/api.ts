@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState, type SetStateAction } from 'react';
 import { API_SITE_ORIGIN, PUBLIC_SITE_ORIGIN } from '../shared/site-origins';
+import { clearNativeToken, getNativeToken, isNativeApp, setNativeToken } from './native';
 
 function configuredOrigin(value:string|undefined,fallback:string){
   const url=new URL(value||fallback);
@@ -16,11 +17,12 @@ const apiPath=(path:string)=>path==='/api'||path.startsWith('/api/');
 
 export function apiUrl(value:string,origin=browserOrigin()){
   if(!apiPath(value))return value;
-  const base=origin===publicSiteOrigin?apiSiteOrigin:(origin||publicSiteOrigin);
+  const native=isNativeApp();
+  const base=native||origin===publicSiteOrigin?apiSiteOrigin:(origin||publicSiteOrigin);
   const target=new URL(value,base);
   // Reject URL normalization that would escape the API namespace or origin.
   if(target.origin!==base||!apiPath(target.pathname))throw new Error('Invalid API path.');
-  return origin===publicSiteOrigin?target.href:`${target.pathname}${target.search}${target.hash}`;
+  return native||origin===publicSiteOrigin?target.href:`${target.pathname}${target.search}${target.hash}`;
 }
 function trustedApiUrl(value:string){
   try{const url=new URL(value,browserOrigin()||publicSiteOrigin);return url.origin===apiSiteOrigin&&apiPath(url.pathname);}catch{return false;}
@@ -29,9 +31,20 @@ export const apiCrossOrigin=(url:string):'use-credentials'|undefined=>trustedApi
 export class ApiError extends Error { constructor(public code:string,message:string,public status:number,public details?:Record<string,unknown>){super(message);} }
 export async function api<T=any>(url:string,options:RequestInit={}) :Promise<T>{
   const headers=new Headers(options.headers);if(options.body && !(options.body instanceof FormData))headers.set('Content-Type','application/json');
+  const native=isNativeApp();
+  if(native){
+    headers.set('X-LingYing-Native','1');
+    const token=getNativeToken();
+    if(token&&!headers.has('Authorization'))headers.set('Authorization',`Bearer ${token}`);
+  }
   const target=apiUrl(url);
   const response=await fetch(target,{...options,headers,credentials:trustedApiUrl(target)?'include':'same-origin'});
   const data=await response.json().catch(()=>({error:{code:'NETWORK',message:'Unable to reach the server.'}}));
+  if(native){
+    if(url==='/api/auth/logout'&&response.ok)clearNativeToken();
+    else if(response.ok&&typeof data?.session_token==='string')setNativeToken(data.session_token);
+    else if(url==='/api/auth/me'&&response.ok&&data?.user===null)clearNativeToken();
+  }
   if(!response.ok)throw new ApiError(data.error?.code||'UNKNOWN',data.error?.message||'Something went wrong.',response.status,data.error?.details&&typeof data.error.details==='object'&&!Array.isArray(data.error.details)?data.error.details:undefined);
   return data;
 }

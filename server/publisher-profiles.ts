@@ -33,12 +33,24 @@ function safeProfile(row:Row):PublisherProfile{return{id:row.id,display_name:row
 /** Called once at application startup, outside metadata transactions. No login
  * account is created, and edited public names/dates are never re-seeded. */
 export function initializePublisherProfiles(){
-  if(one('SELECT 1 FROM publisher_profiles WHERE id=?',OFFICIAL_ID))return;
+  const existing=one<{display_name:string}>('SELECT display_name FROM publisher_profiles WHERE id=?',OFFICIAL_ID);
+  if(existing){
+    const desired=(config.officialCreatorName||'LingYing Official').trim().slice(0,80)||'LingYing Official';
+    if(existing.display_name==='LingYingDrama Offical'&&desired==='LingYing Official'){
+      transaction(()=>{
+        const current=one<{display_name:string}>('SELECT display_name FROM publisher_profiles WHERE id=?',OFFICIAL_ID);
+        if(current?.display_name!=='LingYingDrama Offical')return;
+        run("UPDATE publisher_profiles SET display_name=?,updated_at=datetime('now') WHERE id=?",desired,OFFICIAL_ID);
+        event(OFFICIAL_ID,null,null,'update',{before:current.display_name,after:desired});
+      });
+    }
+    return;
+  }
   transaction(()=>{
     if(one('SELECT 1 FROM publisher_profiles WHERE id=?',OFFICIAL_ID))return;
     const owner=config.platformOwnerUserId?one('SELECT created_at FROM users WHERE id=?',config.platformOwnerUserId):undefined;
     const date=owner?.created_at?.slice(0,10),registered=typeof date==='string'&&realDate(date)?date:today();
-    const name=(config.officialCreatorName||'LingYingDrama Offical').trim().slice(0,80)||'LingYingDrama Offical';
+    const name=(config.officialCreatorName||'LingYing Official').trim().slice(0,80)||'LingYing Official';
     run('INSERT INTO publisher_profiles (id,display_name,registered_at,is_official,legacy_owner_id) VALUES (?,?,?,1,?)',OFFICIAL_ID,name,registered,config.platformOwnerUserId||null);
     event(OFFICIAL_ID,null,null,'bootstrap',{display_name:name,registered_at:registered});
   });

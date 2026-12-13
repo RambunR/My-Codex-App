@@ -119,6 +119,33 @@ export function registerAdminOps(app: Application) {
     res.json(payload);
   });
 
+  app.get('/api/admin/export/summary', requireAdmin, (_req, res) => {
+    const testMode = usingTestPaymentState();
+    const liabilities = testMode
+      ? one<{ wallet_micros: number; earnings_micros: number }>('SELECT COALESCE(SUM(wallet_micros),0) AS wallet_micros,COALESCE(SUM(earnings_micros),0) AS earnings_micros FROM test_accounts')!
+      : one<{ wallet_micros: number; earnings_micros: number }>('SELECT COALESCE(SUM(wallet_micros),0) AS wallet_micros,COALESCE(SUM(earnings_micros),0) AS earnings_micros FROM users')!;
+    const sales = one<{ count: number; gross_micros: number; creator_micros: number; platform_micros: number }>(
+      `SELECT COUNT(*) AS count,COALESCE(SUM(price_micros),0) AS gross_micros,COALESCE(SUM(creator_micros),0) AS creator_micros,COALESCE(SUM(platform_micros),0) AS platform_micros FROM ${purchaseTable()}`,
+    )!;
+    const openReports = Number(one<{ n: number }>("SELECT COUNT(*) AS n FROM content_reports WHERE status='open'")?.n || 0);
+    const openRiskCases = Number(one<{ n: number }>("SELECT COUNT(*) AS n FROM payment_risk_cases WHERE status='open'")?.n || 0);
+    res.setHeader('Cache-Control', 'private, no-store');
+    res.json({
+      generated_at: new Date().toISOString(),
+      financial_mode: testMode ? 'test' : 'live',
+      wallet_liability_micros: Number(liabilities.wallet_micros) || 0,
+      creator_payable_micros: Number(liabilities.earnings_micros) || 0,
+      sales: {
+        count: Number(sales.count) || 0,
+        gross_micros: Number(sales.gross_micros) || 0,
+        creator_micros: Number(sales.creator_micros) || 0,
+        platform_micros: Number(sales.platform_micros) || 0,
+      },
+      open_reports: openReports,
+      open_risk_cases: openRiskCases,
+    });
+  });
+
   app.get('/api/admin/export/:kind', requireAdmin, (req, res) => {
     const kind = z.enum(['users', 'storage-requests', 'withdrawals', 'sales']).parse(req.params.kind);
     const { from, to } = exportQuery.parse(req.query);

@@ -18,3 +18,18 @@ client_secret*.json
 # Downloaded Google service-account keys stay outside source control.
 lingying-drive-import-*.json
 gcp-service-account*.json
+
+# Mobile native build outputs and local IDE caches
+mobile/android/.gradle/
+mobile/android/build/
+mobile/android/app/build/
+mobile/android/local.properties
+mobile/android/app/src/main/assets/public/
+mobile/ios/App/Pods/
+mobile/ios/App/App/public/
+mobile/ios/DerivedData/
+*.apk
+*.aab
+*.ipa
+*.keystore
+*.jks

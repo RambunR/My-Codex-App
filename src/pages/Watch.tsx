@@ -2,7 +2,8 @@ import {seriesTitleClass} from '../series-title';
 import {useCallback,useEffect,useLayoutEffect,useRef,useState,type MouseEvent} from 'react';
 import {Link,useNavigate,useParams} from 'react-router-dom';
 import {LockKeyhole,Play,ChevronRight,ChevronLeft,Globe2,Clapperboard,Wallet as WalletIcon,Check,ArrowRight,Sparkles,RotateCcw} from 'lucide-react';
-import {api,apiUrl,apiCrossOrigin,ApiError,useApi} from '../api';
+import {api,apiUrl,apiCrossOrigin,ApiError,useApi,post} from '../api';
+import {isNativeApp} from '../native';
 import {useApp} from '../context';
 import {useI18n,type Key} from '../i18n';
 import {spokenLanguageName} from '../spoken-language-locales';
@@ -61,8 +62,17 @@ export function Watch(){
   const[hasVideo,setHasVideo]=useState(false),[playRevision,setPlayRevision]=useState(0),[videoErrorFor,setVideoErrorFor]=useState<string|null>(null),[blockedFor,setBlockedFor]=useState<string|null>(null),[completedFor,setCompletedFor]=useState<string|null>(null),[autoLockedFor,setAutoLockedFor]=useState<string|null>(null);
   const[confirmFor,setConfirmFor]=useState<string|null>(null),[bundleFor,setBundleFor]=useState<string|null>(null),[busyFor,setBusyFor]=useState<string|null>(null),[fullscreenMode,setFullscreenMode]=useState<VideoFullscreenMode>('none');
   const[speed,setSpeed]=useState<number>(readSavedSpeed),[resumedBadge,setResumedBadge]=useState<string|null>(null);
+  const[nativeStream,setNativeStream]=useState<{epoch:string;url:string}|null>(null);
   const videoRef=useRef<HTMLVideoElement>(null),playerRef=useRef<HTMLDivElement>(null),boundMedia=useRef(''),resumedEpoch=useRef(''),skipResumeEpoch=useRef('');
-  const epoch=`${selectionKey}:${playRevision}`,source=canPlay&&ep?apiUrl(`/api/episodes/${ep.id}/stream`):undefined;
+  const epoch=`${selectionKey}:${playRevision}`;
+  const needsMediaTicket=isNativeApp()&&canPlay&&!!ep&&!ep.free&&!!user;
+  useEffect(()=>{
+    if(!needsMediaTicket||!ep){setNativeStream(null);return;}
+    let alive=true;
+    void post<{url:string}>(`/api/episodes/${encodeURIComponent(ep.id)}/media-token`).then(res=>{if(alive&&res?.url)setNativeStream({epoch,url:apiUrl(res.url)});}).catch(()=>{if(alive)setNativeStream(null);});
+    return()=>{alive=false;};
+  },[needsMediaTicket,ep?.id,epoch]);
+  const source=canPlay&&ep?(needsMediaTicket?(nativeStream?.epoch===epoch?nativeStream.url:undefined):apiUrl(`/api/episodes/${ep.id}/stream`)):undefined;
   const active=useRef({selectionKey,dialogKey,epoch,userId:user?.id,canPlay});active.current={selectionKey,dialogKey,epoch,userId:user?.id,canPlay};
   const playIntent=useRef<{key:string;kind:'next'|'continue'}|null>(null),playAttempt=useRef(0),progress=useRef<ProgressSnapshot|null>(null),unlockController=useRef<AbortController|null>(null),unlockOperation=useRef(0),priorMedia=useRef<{source:string|undefined;revision:number}>({source:undefined,revision:0});
   const videoError=videoErrorFor===epoch,blocked=blockedFor===epoch,completed=completedFor===epoch,busy=busyFor===dialogKey;

@@ -15,13 +15,13 @@ import crypto from 'node:crypto';
 import Stripe from 'stripe';
 import { z, ZodError } from 'zod';
 import { config } from './config.js';
-import {apiUrl,publicAppUrl,stripeSiteOrigin,trustedOrigins,credentialedCors} from './origins.js';
+import {apiUrl,publicAppUrl,stripeSiteOrigin,trustedOrigins,credentialedCors,isNativeAppOrigin} from './origins.js';
 import { registerGoogleAuth,googleEnabled } from './google.js';
 import {registerAppleAuth,appleEnabled} from './apple.js';
 import {registerEmailAuth,emailAuthEnabled,sendRegistrationVerification} from './email-auth.js';
 import { one, all, run, transaction } from './db.js';
 import { AppError, assert } from './errors.js';
-import { readSession, requireAuth, requirePublisher, requireAdmin, hashPassword, verifyPassword, createSession, destroySession, getUser, rateLimit } from './auth.js';
+import { readSession, requireAuth, requirePublisher, requireAdmin, hashPassword, verifyPassword, createSession, destroySession, getUser, rateLimit, issueMediaTicket, verifyMediaTicket } from './auth.js';
 import { prepareVideo, prepareCover, putObject, serveObject, removeTempFile } from './storage.js';
 import { createCheckout, cancelCheckout, settlePayment, unlockEpisode, quoteSeriesUnlock, unlockAllEpisodes, requestWithdrawal,returnWithdrawalFunds, addLedger, stripe,paymentsReady,stripeConfigured,stripeModeMatches,stripeTestPayments,assertPayoutsEnabled } from './finance.js';
 import {requireCreatorPassConsent} from './creator-pass-consent.js';
@@ -47,7 +47,7 @@ import {episodeDurationSql,legacyEpisodeDuration,writeEpisodeDuration} from './e
 import {episodeUploadLimits,assertEpisodeUploadDuration} from './episode-upload-policy.js';
 import {responseSecurityHeaders} from '../shared/security-headers.js';
 import {registerEpisodeBatch,episodeBatchRevision,assertEpisodeBatchWritable,deleteSingleEpisode} from './episode-batch.js';
-import {WALLET_FUNDING_OPTIONS} from '../shared/funding-rewards.js';
+import {walletFundingOptions} from '../shared/funding-rewards.js';
 import {WITHDRAWAL_POLICY} from '../shared/withdrawals.js';
 import {withdrawalTerms,WITHDRAWAL_TERMS_SQL} from './withdrawal-terms.js';
 import {registerTestPayoutRoutes,registerTestPayoutWebhook} from './test-payouts.js';
@@ -191,7 +191,7 @@ export function createApp() {
       const origin = req.headers.origin; const allowed = trustedOrigins();
       if (!config.production && req.headers.host) allowed.add(`${req.protocol}://${req.headers.host}`);
       assert(!origin || allowed.has(origin), 403, 'INVALID_ORIGIN', 'This request origin is not allowed.');
-      assert(req.headers['sec-fetch-site'] !== 'cross-site', 403, 'INVALID_ORIGIN', 'This request origin is not allowed.');
+      assert(req.headers['sec-fetch-site'] !== 'cross-site' || isNativeAppOrigin(origin), 403, 'INVALID_ORIGIN', 'This request origin is not allowed.');
     }
     next();
   }, readSession, rateLimit('api', 1500, 60_000));
@@ -205,7 +205,7 @@ export function createApp() {
   registerLuckyDraw(app,{catalogSelect,serializeSeries});
   app.get('/api/health', (_req,res) => res.setHeader('X-LingYing-Upload-Policy','owner-duration-v1').setHeader('X-LingYing-Drive-Import','clipweave-v1').json({ ok: true, database: !!one('SELECT 1 AS ready') }));
   app.get('/api/config', async (_req,res) => {initializePromotions();if(config.payments==='stripe'&&stripeConfigured())await ensureStripeWebhookReady(stripe);return res.json({ brand: 'LingYing', languages: LANGUAGES, spokenLanguages:SPOKEN_LANGUAGES, genres: GENRES,standardGenres:STANDARD_GENRES,storyThemes:STORY_THEMES,formats:SERIES_FORMATS,creationTypes:CREATION_TYPES, passPromotion:{enabled:true},creatorPassConsent:{policyVersion:LEGAL_POLICY_VERSION,disclosureVersion:CREATOR_PASS_DISCLOSURE_VERSION},paymentMethods:{wechatPay:wechatPayEnabled()},paymentsMode: config.payments,paymentsReady:paymentsReady(),paymentsConfigured:stripeConfigured(),paymentSetup:stripeWebhookReadiness(),sandbox:config.sandbox,paymentsTestMode:stripeTestPayments()||config.payments==='demo',payoutsEnabled:config.payoutsEnabled&&!stripeTestPayments(),uploadsEnabled:!config.sandbox,usdToHkd: config.usdToHkd,
-    limits: { maxEpisodeSeconds: MAX_EPISODE_SECONDS, maxEpisodeBytes: MAX_EPISODE_BYTES, quotaBytes: DEFAULT_QUOTA_BYTES, activationHkd: 88, minimumPriceUsd: MIN_PRICE_CENTS/100,maximumPriceUsd:MAX_PRICE_CENTS/100, creatorShare: 0.7, minimumPayoutUsd: WITHDRAWAL_POLICY.minimumCents/100,minWalletFundingUsd:MIN_WALLET_FUNDING_CENTS/100,maxWalletFundingUsd:MAX_WALLET_FUNDING_CENTS/100 },withdrawalPolicy:WITHDRAWAL_POLICY,walletFunding:WALLET_FUNDING_OPTIONS, demo: config.seed,episodeUpload:{mode:chunkedEpisodeUploadsEnabled()?'chunked':'multipart',chunkBytes:EPISODE_UPLOAD_CHUNK_BYTES}, runtime: (config as any).runtime || 'node', videoFormats: (config as any).videoFormats || ['mp4','mov','webm','m4v'], auth:{wechat:wechatAuthEnabled(),google:googleEnabled(),apple:appleEnabled(),email:emailAuthEnabled()} });});
+    limits: { maxEpisodeSeconds: MAX_EPISODE_SECONDS, maxEpisodeBytes: MAX_EPISODE_BYTES, quotaBytes: DEFAULT_QUOTA_BYTES, activationHkd: 88, minimumPriceUsd: MIN_PRICE_CENTS/100,maximumPriceUsd:MAX_PRICE_CENTS/100, creatorShare: 0.7, minimumPayoutUsd: WITHDRAWAL_POLICY.minimumCents/100,minWalletFundingUsd:MIN_WALLET_FUNDING_CENTS/100,maxWalletFundingUsd:MAX_WALLET_FUNDING_CENTS/100 },withdrawalPolicy:WITHDRAWAL_POLICY,walletFunding:walletFundingOptions(config.fundingRewardsEnabled), demo: config.seed,episodeUpload:{mode:chunkedEpisodeUploadsEnabled()?'chunked':'multipart',chunkBytes:EPISODE_UPLOAD_CHUNK_BYTES}, runtime: (config as any).runtime || 'node', videoFormats: (config as any).videoFormats || ['mp4','mov','webm','m4v'], auth:{wechat:wechatAuthEnabled(),google:googleEnabled(),apple:appleEnabled(),email:emailAuthEnabled()} });});
   app.get('/api/auth/me', (req,res) => res.json({ user: req.user || null }));
   app.post('/api/auth/register', rateLimit('register', 12, 15 * 60_000), async (req,res) => {
     const body = registration.parse(req.body);
@@ -214,14 +214,18 @@ export function createApp() {
     try { run('INSERT INTO users (id,email,name,password_hash,language) VALUES (?,?,?,?,?)', userId, body.email, body.name, password, body.language); }
     catch (error) { if (one('SELECT id FROM users WHERE email=?', body.email)) throw new AppError(409,'EMAIL_EXISTS','An account with this email already exists.'); throw error; }
     await sendRegistrationVerification(userId);
-    destroySession(req,res,false); createSession(res,userId); res.status(201).json({ user: getUser(userId) });
+    destroySession(req,res,false); const sessionToken = createSession(res,userId);
+    const nativeToken = isNativeAppOrigin(req.headers.origin) && req.headers['x-lingying-native']==='1' ? { session_token: sessionToken } : {};
+    res.status(201).json({ user: getUser(userId), ...nativeToken });
   });
   app.post('/api/auth/login', rateLimit('login', 30, 15 * 60_000), async (req,res) => {
     const body = z.object({ email: z.email().max(254), password: z.string().min(1).max(128) }).parse(req.body);
     const user = one('SELECT id,password_hash FROM users WHERE email=?', body.email.toLowerCase());
     const valid = await verifyPassword(body.password, user?.password_hash || 'not-found:00');
     assert(user && valid, 401, 'INVALID_LOGIN', 'The email or password is incorrect.');
-    destroySession(req,res,false); createSession(res,user.id); res.json({ user: getUser(user.id) });
+    destroySession(req,res,false); const sessionToken = createSession(res,user.id);
+    const nativeToken = isNativeAppOrigin(req.headers.origin) && req.headers['x-lingying-native']==='1' ? { session_token: sessionToken } : {};
+    res.json({ user: getUser(user.id), ...nativeToken });
   });
   app.post('/api/auth/logout', (req,res) => { destroySession(req,res); res.json({ ok: true }); });
   app.patch('/api/account', requireAuth, (req,res) => {
@@ -280,9 +284,19 @@ export function createApp() {
     });
     res.json(result);
   });
+  app.post('/api/episodes/:id/media-token', requireAuth, rateLimit('media-token', 120, 60_000), (req, res) => {
+    const e = episodeRow(id(req)); assert(e, 404, 'NOT_FOUND', 'Episode not found.');
+    assertSeriesAvailable(e.series_id, { viewerId: req.user!.id, allowOwnerPreview: true });
+    assert(canWatch(req.user!.id, e), 403, 'EPISODE_LOCKED', 'Unlock this episode to watch.');
+    const issued = issueMediaTicket(req.user!.id, e.id);
+    res.json({ ticket: issued.ticket, url: `/api/episodes/${encodeURIComponent(e.id)}/stream?mt=${issued.ticket}`, expires_in_seconds: issued.expiresInSeconds });
+  });
   app.get('/api/episodes/:id/stream', async (req,res) => {
-    const e = episodeRow(id(req));assert(e,404,'NOT_FOUND','Episode not found.');assertSeriesAvailable(e.series_id,{viewerId:req.user?.id,allowOwnerPreview:true});
-    assert(canWatch(req.user?.id,e),403,'EPISODE_LOCKED','Unlock this episode to watch.');
+    const e = episodeRow(id(req));assert(e,404,'NOT_FOUND','Episode not found.');
+    const ticketUser = !req.user && typeof req.query.mt === 'string' ? verifyMediaTicket(req.query.mt, e.id) : undefined;
+    const viewerId = req.user?.id || ticketUser;
+    assertSeriesAvailable(e.series_id,{viewerId,allowOwnerPreview:true});
+    assert(canWatch(viewerId,e),403,'EPISODE_LOCKED','Unlock this episode to watch.');
     await serveObject(e.storage_key,req,res,'video/mp4');
   });
   app.post('/api/episodes/:id/playback', rateLimit('playback-start',90,60_000), (req,res)=>{

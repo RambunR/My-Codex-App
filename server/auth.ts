@@ -37,24 +37,49 @@ export function getUser(id: string) {
   const current=account?{...user,...account,role:user.role==='admin'?'admin':account.publisher_active?'publisher':user.role,stripe_account_id:undefined} as User:user;
   return{...current,...(current.role==='admin'&&current.id===config.platformOwnerUserId?{drive_import_unread:unreadDriveImportNotifications(id)}:{}),...(adminTestPayoutAccess(current)?{test_withdrawal_unlimited:true}:{}),storage_unlimited:current.role==='admin',max_episode_seconds:episodeUploadLimits(id).maxEpisodeSeconds,creator_display_name:creatorDisplayName(id,user.name),...emailVerificationState(id),payment_review:paymentAccountReview(id),dramio_pass:dramioPassState(id,!!user.publisher_active,!!current.publisher_active)};
 }
-export function readSession(req: Request, _res: Response, next: NextFunction) {
+function bearerToken(req: Request): string | undefined {
+  const header = req.headers.authorization;
+  if (typeof header !== 'string' || !header.startsWith('Bearer ')) return undefined;
+  const token = header.slice(7).trim();
+  return /^[a-f0-9]{64}$/.test(token) ? token : undefined;
+}
+function cookieToken(req: Request): string | undefined {
   const token = (req.headers.cookie || '').split(';').map(x => x.trim()).find(x => x.startsWith('drama_session='))?.split('=')[1];
-  if (token && /^[a-f0-9]{64}$/.test(token)) {
+  return token && /^[a-f0-9]{64}$/.test(token) ? token : undefined;
+}
+export function readSession(req: Request, _res: Response, next: NextFunction) {
+  const token = cookieToken(req) || bearerToken(req);
+  if (token) {
     const s = one<{ user_id: string }>('SELECT user_id FROM sessions WHERE token_hash=? AND expires_at>?', digest(token), Date.now());
     if (s) req.user = getUser(s.user_id);
   }
   next();
 }
-export function createSession(res: Response, userId: string) {
+export function createSession(res: Response, userId: string): string {
   const token = crypto.randomBytes(32).toString('hex');
   run('DELETE FROM sessions WHERE expires_at<?', Date.now());
   run('INSERT INTO sessions VALUES (?,?,?)', digest(token), userId, Date.now() + 30 * 24 * 60 * 60 * 1000);
   res.cookie('drama_session', token, { httpOnly: true, secure: config.production, sameSite: 'lax', maxAge: 30 * 24 * 60 * 60 * 1000, path: '/' });
+  return token;
 }
 export function destroySession(req: Request, res: Response, clearCookie = true) {
-  const token = (req.headers.cookie || '').split(';').map(x => x.trim()).find(x => x.startsWith('drama_session='))?.split('=')[1];
-  if (token) run('DELETE FROM sessions WHERE token_hash=?', digest(token));
+  const tokens = [cookieToken(req), bearerToken(req)].filter((t): t is string => !!t);
+  for (const token of tokens) run('DELETE FROM sessions WHERE token_hash=?', digest(token));
+  if (req.user?.id) run('DELETE FROM media_tickets WHERE user_id=?', req.user.id);
   if(clearCookie) res.clearCookie('drama_session', { httpOnly: true, path: '/', secure: config.production, sameSite: 'lax' });
+}
+const MEDIA_TICKET_TTL_MS = 2 * 60 * 60 * 1000;
+export function issueMediaTicket(userId: string, episodeId: string): { ticket: string; expiresInSeconds: number } {
+  const ticket = crypto.randomBytes(32).toString('hex');
+  const now = Date.now();
+  run('DELETE FROM media_tickets WHERE expires_at<?', now);
+  run('INSERT INTO media_tickets (token_hash,user_id,episode_id,expires_at) VALUES (?,?,?,?)', digest(ticket), userId, episodeId, now + MEDIA_TICKET_TTL_MS);
+  return { ticket, expiresInSeconds: Math.floor(MEDIA_TICKET_TTL_MS / 1000) };
+}
+export function verifyMediaTicket(ticket: string | undefined, episodeId: string): string | undefined {
+  if (!ticket || !/^[a-f0-9]{64}$/.test(ticket)) return undefined;
+  const row = one<{ user_id: string }>('SELECT user_id FROM media_tickets WHERE token_hash=? AND episode_id=? AND expires_at>?', digest(ticket), episodeId, Date.now());
+  return row?.user_id;
 }
 export function requireAuth(req: Request, _res: Response, next: NextFunction) { assert(req.user, 401, 'AUTH_REQUIRED', 'Sign in to continue.'); next(); }
 export function requirePublisher(req: Request, _res: Response, next: NextFunction) {

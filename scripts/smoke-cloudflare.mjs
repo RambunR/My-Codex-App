@@ -33,7 +33,7 @@ async function start(production=false,testStripe=false,publicOrigin=base,missing
   // These disposable local fixtures exercise the catalogue and playback paths.
   // The production canonical host separately retires samples and never seeds.
   args.push('--var','SEED_CATALOG:true');
-  args.push('--var',`STRIPE_AUTO_CONFIGURE_WEBHOOK:${testStripe}`,'--var','PASS_PROMOTION_ENABLED:true');
+  args.push('--var',`STRIPE_AUTO_CONFIGURE_WEBHOOK:${testStripe}`,'--var','PASS_PROMOTION_ENABLED:true','--var','FUNDING_REWARDS_ENABLED:true');
   // A matching but unverified local address must never gain admin access.
   args.push('--var','PLATFORM_ADMIN_EMAIL_SHA256:'+createHash('sha256').update('viewer@example.test').digest('hex'));
   child=spawn(process.execPath,args,{env:{...process.env,XDG_CONFIG_HOME:path.join(dir,'config'),WRANGLER_SEND_METRICS:'false',WRANGLER_LOG_PATH:path.join(dir,'wrangler.log')},stdio:['ignore','pipe','pipe']});
@@ -239,7 +239,7 @@ try{
   const initialPublishers=(await request('/api/admin/publishers',undefined,admin)).data;
   const officialPublisher=initialPublishers.publishers.find(profile=>profile.id===initialPublishers.default_publisher_id);
   assert.ok(officialPublisher);assert.equal(officialPublisher.is_official,true);assert.equal(officialPublisher.managed,true);
-  assert.equal(officialPublisher.display_name,'LingYingDrama Offical');
+  assert.equal(officialPublisher.display_name,'LingYing Official');
   await request('/api/admin/publishers',{display_name:'Unauthorized Publisher',registered_at:'2020-04-23'},publisher,403);
   await request('/api/admin/publishers',{display_name:'Invalid Date Publisher',registered_at:'2020-02-30'},admin,400);
   const managedPublisher=(await request('/api/admin/publishers',{display_name:'Local Managed Publisher',registered_at:'2020-04-23'},admin,201)).data.publisher;

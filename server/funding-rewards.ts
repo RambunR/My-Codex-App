@@ -1,4 +1,5 @@
 import {wechatFundingSnapshot} from './wechat-pay.js';
+import {config} from './config.js';
 import {one,run} from './db.js';
 import {assert} from './errors.js';
 import {usingTestPaymentState} from './payment-state.js';
@@ -11,7 +12,7 @@ const mode=():FinancialMode=>usingTestPaymentState()?'test':'default';
 // Insert only, in the same transaction as the new payment. There is no quote
 // update or reseed path: a later offer cannot alter an existing pending payment.
 export function storeFundingQuote(paymentId:string,userId:string,amountCents:number){
-  const quote=fundingRewardQuote(amountCents);
+  const quote=fundingRewardQuote(amountCents,config.fundingRewardsEnabled);
   run('INSERT INTO wallet_funding_quotes (payment_id,financial_mode,user_id,amount_cents,bonus_cents,offer_version) VALUES (?,?,?,?,?,?)',paymentId,mode(),userId,amountCents,quote.bonusCents,quote.offerVersion);
   return quote;
 }
