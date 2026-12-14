@@ -19,6 +19,7 @@ export interface Env {
   APPLE_CLIENT_ID?:string; APPLE_TEAM_ID?:string; APPLE_KEY_ID?:string; APPLE_PRIVATE_KEY?:string;
   RESEND_API_KEY?:string; MAIL_FROM?:string;
   EMAIL_PROVIDER?:string; CF_EMAIL_ACCOUNT_ID?:string; CF_EMAIL_API_TOKEN?:string;
+  REQUIRE_EMAIL_VERIFICATION_FOR_LOGIN?:string; EMAIL_VERIFICATION_PREVERIFIED_USER_IDS?:string;
   ACCOUNT_EMAIL?:SendEmail;
   SEED_CATALOG?:string;
 }

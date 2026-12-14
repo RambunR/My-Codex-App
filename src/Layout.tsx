@@ -5,18 +5,31 @@ import { Compass,Search,ChartNoAxesCombined,Bookmark,Clapperboard,ArrowUpRight,G
 import { Brand,LanguagePicker,Modal,Avatar } from './ui';
 import { useI18n,languageName } from './i18n';
 import { useApp } from './context';
+import { isNativeApp } from './native';
 import { COMPANY_NAME,CONTACT_EMAIL,CONTACT_HREF } from './company';
 import {PageRecoveryNotice} from './components/PageRecovery';
 
 export function Layout(){
-  const{t,locale}=useI18n();const{user,config}=useApp();const location=useLocation();const navigate=useNavigate();const[language,setLanguage]=useState(false);const[notifications,setNotifications]=useState(false);const[search,setSearch]=useState('');const[mobileSearch,setMobileSearch]=useState(false);const searchRef=useRef<HTMLInputElement>(null);const searchToggleRef=useRef<HTMLButtonElement>(null);
+  const{t,locale}=useI18n();const{user,config}=useApp();const location=useLocation();const navigate=useNavigate();const native=isNativeApp();const[language,setLanguage]=useState(false);const[notifications,setNotifications]=useState(false);const[search,setSearch]=useState('');const[mobileSearch,setMobileSearch]=useState(false);const searchRef=useRef<HTMLInputElement>(null);const searchToggleRef=useRef<HTMLButtonElement>(null);
   useEffect(()=>{window.scrollTo({top:0,behavior:'instant'});},[location.pathname]);
   useEffect(()=>{setMobileSearch(false);},[location.pathname,location.search]);
+  useEffect(()=>{
+    if(!native)return;
+    const appPlugin=(window as any).Capacitor?.Plugins?.App;
+    if(!appPlugin?.addListener)return;
+    let handle:any;
+    void Promise.resolve(appPlugin.addListener('backButton',({canGoBack}:{canGoBack:boolean})=>{
+      if(location.pathname!=='/'&&canGoBack)navigate(-1);
+      else if(location.pathname!=='/')navigate('/',{replace:true});
+      else appPlugin.exitApp?.();
+    })).then(h=>{handle=h;});
+    return()=>{handle?.remove?.();};
+  },[native,location.pathname,navigate]);
   useEffect(()=>{if(!mobileSearch)return;const frame=requestAnimationFrame(()=>searchRef.current?.focus());return()=>cancelAnimationFrame(frame);},[mobileSearch]);
   useEffect(()=>{const key=(e:KeyboardEvent)=>{if((e.metaKey||e.ctrlKey)&&e.key==='k'){e.preventDefault();setMobileSearch(true);searchRef.current?.focus();}else if(e.key==='Escape'&&mobileSearch){setMobileSearch(false);searchToggleRef.current?.focus();}};window.addEventListener('keydown',key);return()=>window.removeEventListener('keydown',key);},[mobileSearch]);
   const closeSearch=()=>{setMobileSearch(false);searchToggleRef.current?.focus();};
   const nav=[{to:'/',icon:Compass,label:'discover'},{to:'/browse',icon:Search,label:'explore'},{to:'/rankings',icon:ChartNoAxesCombined,label:'rankings'},{to:'/library',icon:Bookmark,label:'myList'}] as const;
-  return <div className={`app-shell ${location.pathname.startsWith('/watch/')?'watch-layout':''}`}>
+  return <div className={`app-shell ${native?'native-app':''} ${location.pathname.startsWith('/watch/')?'watch-layout':''}`}>
     <aside className="sidebar"><Brand/><span className="sidebar-label">{t('discover')}</span><nav>{nav.map(({to,icon:Icon,label})=><NavLink key={to} to={to} end={to==='/'}><Icon size={20}/><span>{t(label)}</span>{label==='discover'&&<span className="nav-dot"/>}</NavLink>)}</nav>
       <NavLink className="lucky-nav-link" to="/lucky-draw"><Gift size={19}/><span>{t('luckyTitle')}</span><span className="lucky-nav-star">✦</span></NavLink><div className="sidebar-creator"><div className="creator-orbit"><Clapperboard size={23}/><Sparkles size={11}/></div><h3>{t('creatorTitle')}</h3><p>{t('creatorSubtitle')}</p><Link to="/studio">{t('startCreating')}<ArrowUpRight size={15}/></Link></div>
       <div className="sidebar-bottom"><NavLink to="/wallet"><Wallet size={18}/>{t('wallet')}</NavLink>{user?.role==='admin'&&<NavLink to="/admin"><ShieldCheck size={18}/>{t('admin')}</NavLink>}<button onClick={()=>setLanguage(true)}><Globe2 size={18}/><span>{languageName(locale)}</span><ChevronDown size={14}/></button><span className="sidebar-copyright">© {new Date().getFullYear()} {COMPANY_NAME}</span></div>

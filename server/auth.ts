@@ -8,6 +8,7 @@ import { assert } from './errors.js';
 import type { User } from '../shared/config.js';
 import {financeAccount,usingTestPaymentState,dramioPassState} from './payment-state.js';
 import {emailVerificationState} from './email-auth.js';
+import {mobileSubscriptionState} from './mobile-subscription.js';
 import {assertContentPaymentClear,paymentAccountReview} from './payment-risk.js';
 import {ensurePlatformOwnerAccess,ensureConfiguredAdminAccess,creatorDisplayName} from './owner.js';
 import {adminTestPayoutAccess} from './test-payout-access.js';
@@ -35,7 +36,7 @@ export function getUser(id: string) {
   if(!user)return user;
   const account=usingTestPaymentState()?financeAccount(id)!:undefined;
   const current=account?{...user,...account,role:user.role==='admin'?'admin':account.publisher_active?'publisher':user.role,stripe_account_id:undefined} as User:user;
-  return{...current,...(current.role==='admin'&&current.id===config.platformOwnerUserId?{drive_import_unread:unreadDriveImportNotifications(id)}:{}),...(adminTestPayoutAccess(current)?{test_withdrawal_unlimited:true}:{}),storage_unlimited:current.role==='admin',max_episode_seconds:episodeUploadLimits(id).maxEpisodeSeconds,creator_display_name:creatorDisplayName(id,user.name),...emailVerificationState(id),payment_review:paymentAccountReview(id),dramio_pass:dramioPassState(id,!!user.publisher_active,!!current.publisher_active)};
+  return{...current,...(current.role==='admin'&&current.id===config.platformOwnerUserId?{drive_import_unread:unreadDriveImportNotifications(id)}:{}),...(adminTestPayoutAccess(current)?{test_withdrawal_unlimited:true}:{}),storage_unlimited:current.role==='admin',max_episode_seconds:episodeUploadLimits(id).maxEpisodeSeconds,creator_display_name:creatorDisplayName(id,user.name),...emailVerificationState(id),payment_review:paymentAccountReview(id),dramio_pass:dramioPassState(id,!!user.publisher_active,!!current.publisher_active),mobile_subscription:mobileSubscriptionState(id)};
 }
 function bearerToken(req: Request): string | undefined {
   const header = req.headers.authorization;

@@ -2,7 +2,7 @@ import type { CapacitorConfig } from '@capacitor/cli';
 
 const config: CapacitorConfig = {
   appId: 'com.hknovaxrproduction.lingying',
-  appName: 'LingYing Drama',
+  appName: 'LingYingDrama',
   webDir: '../dist/client',
   backgroundColor: '#140d22',
   server: {

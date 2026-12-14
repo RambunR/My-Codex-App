@@ -43,6 +43,8 @@ export const config = {
   cloudflareEmailAccountId: process.env.CF_EMAIL_ACCOUNT_ID || '',
   cloudflareEmailApiToken: process.env.CF_EMAIL_API_TOKEN || '',
   cloudflareEmailBinding: undefined as SendEmail | undefined,
+  requireEmailVerificationForLogin: process.env.REQUIRE_EMAIL_VERIFICATION_FOR_LOGIN === 'true',
+  preverifiedUserIds: (process.env.EMAIL_VERIFICATION_PREVERIFIED_USER_IDS || '').split(',').map(v => v.trim()).filter(Boolean),
   seed: process.env.SEED_DEMO === 'true' || (process.env.NODE_ENV !== 'production' && process.env.SEED_DEMO !== 'false'),
   ffmpeg: process.env.FFMPEG_PATH || 'ffmpeg',
   ffprobe: process.env.FFPROBE_PATH || 'ffprobe',

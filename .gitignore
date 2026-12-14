@@ -33,3 +33,5 @@ mobile/ios/DerivedData/
 *.ipa
 *.keystore
 *.jks
+secrets/
+keystore.properties

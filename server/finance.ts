@@ -1,5 +1,6 @@
 import type {SeriesUnlockQuote} from '../shared/series-unlock.js';
 import {hasLuckyDrawAccess} from './lucky-draw-access.js';
+import {hasMobileSubscriptionAccess} from './mobile-subscription.js';
 import {episodePriceCents} from './episode-pricing.js';
 import type {CheckoutChoice} from '../shared/wechat-pay.js';
 import {wechatPayEnabled,requestedWechatQuote,bindWechatQuote,storeCheckoutMethod,checkoutMethod,verifyWechatSession} from './wechat-pay.js';
@@ -106,12 +107,12 @@ function chargeEpisodes(userId:string,creatorId:string,episodes:readonly ChargeE
   }
   return{paid_micros:total,creator_micros:creatorTotal,platform_micros:platformTotal};
 }
-export function unlockEpisode(userId:string,episodeId:string,expectedCents?:number){
+export function unlockEpisode(userId:string,episodeId:string,expectedCents?:number,mobileApp=false){
   return transaction(()=>{
     assertPaymentAccountClear(userId);
     const episode=one(`SELECT e.*,${episodeFreeSql()} AS free,s.creator_id,s.title AS series_title,s.free_episodes,s.price_cents,s.status FROM episodes e JOIN series s ON s.id=e.series_id WHERE e.id=?`,episodeId);
     assert(episode&&episode.status==='published',404,'NOT_FOUND','Episode not found.');assertSeriesAvailable(episode.series_id);
-    if(episode.free||episode.creator_id===userId||hasEpisodePurchase(userId,episodeId)||hasLuckyDrawAccess(userId,episode.series_id))return{alreadyUnlocked:true};
+    if(episode.free||episode.creator_id===userId||hasEpisodePurchase(userId,episodeId)||hasLuckyDrawAccess(userId,episode.series_id)||(mobileApp&&hasMobileSubscriptionAccess(userId,episode.series_id)))return{alreadyUnlocked:true};
     const cents=episodePriceCents(episode.price_cents);
     assert(expectedCents===undefined||expectedCents===cents,409,'EPISODE_PRICE_CHANGED','The episode price changed. Review the current price before unlocking.');
     return{alreadyUnlocked:false,...chargeEpisodes(userId,episode.creator_id,[{id:episode.id,number:episode.number,series_title:episode.series_title}],cents)};
@@ -119,9 +120,9 @@ export function unlockEpisode(userId:string,episodeId:string,expectedCents?:numb
 }
 /** Read-only snapshot; callers own a transaction so eligibility and revision
  * use the same database view. Lucky Draw grants retain their separate rules. */
-function seriesUnlockSnapshot(userId:string,seriesId:string){
+function seriesUnlockSnapshot(userId:string,seriesId:string,mobileApp=false){
   assertPaymentAccountClear(userId);
-  const series=assertSeriesAvailable(seriesId),cents=episodePriceCents(series.price_cents),lucky=hasLuckyDrawAccess(userId,seriesId);
+  const series=assertSeriesAvailable(seriesId),cents=episodePriceCents(series.price_cents),lucky=hasLuckyDrawAccess(userId,seriesId)||(mobileApp&&hasMobileSubscriptionAccess(userId,seriesId));
   const episodes=all<{id:string;number:number;free:number}>(`SELECT e.id,e.number,${episodeFreeSql()} AS free FROM episodes e JOIN series s ON s.id=e.series_id WHERE e.series_id=? ORDER BY e.number,e.id`,seriesId)
     .map(episode=>({...episode,owned:hasEpisodePurchase(userId,episode.id)}));
   const remaining=series.creator_id===userId||lucky?[]:episodes.filter(episode=>!episode.free&&!episode.owned);
@@ -131,13 +132,13 @@ function seriesUnlockSnapshot(userId:string,seriesId:string){
   const quote:SeriesUnlockQuote={series_id:seriesId,episode_ids:remaining.map(episode=>episode.id),episode_count:remaining.length,total_micros:total,unit_price_micros:cents*10000,revision};
   return{quote,series,remaining,cents};
 }
-export function quoteSeriesUnlock(userId:string,seriesId:string):SeriesUnlockQuote{
-  return transaction(()=>seriesUnlockSnapshot(userId,seriesId).quote);
+export function quoteSeriesUnlock(userId:string,seriesId:string,mobileApp=false):SeriesUnlockQuote{
+  return transaction(()=>seriesUnlockSnapshot(userId,seriesId,mobileApp).quote);
 }
-export function unlockAllEpisodes(userId:string,seriesId:string,revision:string){
+export function unlockAllEpisodes(userId:string,seriesId:string,revision:string,mobileApp=false){
   assert(typeof revision==='string'&&/^[a-f0-9]{64}$/.test(revision),400,'VALIDATION','Supply a valid unlock quote revision.');
   return transaction(()=>{
-    const snapshot=seriesUnlockSnapshot(userId,seriesId);
+    const snapshot=seriesUnlockSnapshot(userId,seriesId,mobileApp);
     if(!snapshot.remaining.length)return{unlocked_count:0,paid_micros:0,alreadyUnlocked:true};
     assert(snapshot.quote.revision===revision,409,'UNLOCK_QUOTE_CHANGED','The episodes or price changed. Review a fresh quote before unlocking.');
     const charged=chargeEpisodes(userId,snapshot.series.creator_id,snapshot.remaining.map(episode=>({id:episode.id,number:episode.number,series_title:snapshot.series.title})),snapshot.cents);

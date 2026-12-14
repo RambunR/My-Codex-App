@@ -28,6 +28,8 @@ export type {CoverAspectRatio,UploadCoverAspectRatio} from './cover-layout.js';
 import type {CoverAspectRatio} from './cover-layout.js';
 import type {SeriesAccessType} from './catalog-access.js';
 export type {SeriesAccessType} from './catalog-access.js';
+import type {MobileSubscriptionState} from './mobile-subscription.js';
+export type {MobileSubscriptionState} from './mobile-subscription.js';
 export const MAX_EPISODE_SECONDS = 300;
 // Numeric representation bound for playback milliseconds, not an upload policy.
 // The configured owner's duration policy is unlimited; other creators get 300s.
@@ -62,6 +64,7 @@ export interface User extends StorageUsage {
   email_verified?: boolean;
   payment_review?: boolean;
   dramio_pass?: {active:boolean;test:boolean;purchased_at:string|null};
+  mobile_subscription?: MobileSubscriptionState;
 }
 export interface Series {
   id: string; title: string; description: string; language: string; genres: string[]; cover: string; creator_id?: string;
@@ -76,6 +79,7 @@ export interface Series {
   saved?: boolean; demo?: number; subtitle_languages?: string[]; first_episode_id?: string;
   themes?: StoryTheme[]; format?: SeriesFormat|null;
   taken_down?: boolean; moderation_reason?: string; moderated_at?: string;
+  mobile_subscription_free?: boolean;
 }
 export interface Episode { id: string; series_id: string; title: string; number: number; duration: number; bytes: number; free: boolean; unlocked: boolean; cover?: string; views?: number; progress_seconds?: number; progress_updated_at?: string }
 export const usd = (micros: number) => new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(micros / USD_MICROS);

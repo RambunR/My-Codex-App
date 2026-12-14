@@ -5,6 +5,7 @@ import {Play,Plus,ChevronDown} from 'lucide-react';
 import {type Series} from '../../shared/config';
 import {useI18n,type Key} from '../i18n';
 import {spokenLanguageName} from '../spoken-language-locales';
+import {apiUrl} from '../api';
 import {CoverArtwork,CoverWatermark} from './CoverArtwork';
 
 const DWELL_MS=8000,FADE_MS=280;
@@ -91,7 +92,7 @@ export function SuggestedHero({suggestions,fallback}:{suggestions:Series[];fallb
   // so a slow connection cannot show the previous cover with the new title.
   useEffect(()=>{
     if(suggestions.length<2||!hero)return;
-    const image=new Image();image.decoding='async';image.fetchPriority='low';image.src=suggestions[(index+1)%suggestions.length].cover;
+    const image=new Image();image.decoding='async';image.fetchPriority='low';image.src=apiUrl(suggestions[(index+1)%suggestions.length].cover);
   },[slideKey,hero?.id,index]);
   const measureHeroScroll=()=>{
     const synopsis=synopsisRef.current,copy=heroCopyRef.current;

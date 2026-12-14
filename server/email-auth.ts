@@ -4,6 +4,7 @@ import {z} from 'zod';
 import {one,run,transaction} from './db.js';
 import {hashPassword,rateLimit} from './auth.js';
 import {assert} from './errors.js';
+import {config} from './config.js';
 import {mailEnabled,sendAccountEmail} from './mail.js';
 import {finishInBackground} from './background.js';
 import {LANGUAGES} from '../shared/config.js';
@@ -18,8 +19,10 @@ const tokenInput=z.string().regex(/^[a-f\d]{64}$/);
 const cooldown=60_000,hour=60*60_000;
 
 export const emailAuthEnabled=mailEnabled;
+export const emailVerificationRequiredForLogin=()=>config.requireEmailVerificationForLogin&&mailEnabled();
 
 export function emailVerificationState(userId:string){
+  if(config.preverifiedUserIds.includes(userId))return{email_verified:true};
   const verification=one('SELECT 1 FROM account_email_verifications v JOIN users u ON u.id=v.user_id WHERE v.user_id=? AND v.verified_email=u.email COLLATE NOCASE',userId);
   // Google identities stored before verification emails were introduced already
   // came from verified signed profiles. A different linked email proves nothing

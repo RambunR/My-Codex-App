@@ -20,6 +20,7 @@ import {SERIES_COMMENTS_SCHEMA} from './series-comments-schema.js';
 import {CONTENT_REPORTS_SCHEMA} from './content-reports-schema.js';
 import {NATIVE_SYNC_SCHEMA} from './native-sync-schema.js';
 
+import {MOBILE_SUBSCRIPTION_SCHEMA} from './mobile-subscription.js';
 export const DATABASE_SCHEMA = `
 CREATE TABLE IF NOT EXISTS users (
  id TEXT PRIMARY KEY, email TEXT NOT NULL UNIQUE COLLATE NOCASE, name TEXT NOT NULL, password_hash TEXT NOT NULL,
@@ -300,4 +301,5 @@ ${DRIVE_IMPORT_SCHEMA}
 ${SERIES_COMMENTS_SCHEMA}
 ${CONTENT_REPORTS_SCHEMA}
 ${NATIVE_SYNC_SCHEMA}
+${MOBILE_SUBSCRIPTION_SCHEMA}
 `;

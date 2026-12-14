@@ -3,6 +3,7 @@ import {registerContentReports} from './content-reports.js';
 import {registerAdminOps} from './admin-ops.js';
 import {registerLuckyDraw} from './lucky-draw.js';
 import {hasLuckyDrawAccess} from './lucky-draw-access.js';
+import {ensureInitialMobileSubscriptionSelection,handleMobileSubscriptionStripeWebhook,hasMobileSubscriptionAccess,isSeriesInMobileSubscription,registerMobileSubscription} from './mobile-subscription.js';
 import {registerWechatAuth,wechatAuthEnabled} from './wechat-auth.js';
 import {registerSearchDiscovery} from './search-discovery.js';
 import {wechatPayEnabled,createWechatFundingQuote} from './wechat-pay.js';
@@ -18,7 +19,7 @@ import { config } from './config.js';
 import {apiUrl,publicAppUrl,stripeSiteOrigin,trustedOrigins,credentialedCors,isNativeAppOrigin} from './origins.js';
 import { registerGoogleAuth,googleEnabled } from './google.js';
 import {registerAppleAuth,appleEnabled} from './apple.js';
-import {registerEmailAuth,emailAuthEnabled,sendRegistrationVerification} from './email-auth.js';
+import {registerEmailAuth,emailAuthEnabled,emailVerificationRequiredForLogin,emailVerificationState,sendRegistrationVerification} from './email-auth.js';
 import { one, all, run, transaction } from './db.js';
 import { AppError, assert } from './errors.js';
 import { readSession, requireAuth, requirePublisher, requireAdmin, hashPassword, verifyPassword, createSession, destroySession, getUser, rateLimit, issueMediaTicket, verifyMediaTicket } from './auth.js';
@@ -96,9 +97,13 @@ function serializeSeries(s: Record<string, any>, userId?: string, privateView=fa
     ...(privateView?{taken_down:moderationState(s.id).taken_down,moderation_reason:moderationState(s.id).reason}:{}),
     likes:Number(s.likes??one('SELECT COUNT(*) AS n FROM series_likes WHERE series_id=?',s.id)!.n),
     liked:!!(userId&&one('SELECT 1 FROM series_likes WHERE user_id=? AND series_id=?',userId,s.id)),
-    saved: !!(userId && one('SELECT 1 FROM saves WHERE user_id=? AND series_id=?', userId, s.id)) };
+    saved: !!(userId && one('SELECT 1 FROM saves WHERE user_id=? AND series_id=?', userId, s.id)),
+    mobile_subscription_free: isSeriesInMobileSubscription(s.id) };
 }
-function canWatch(userId: string | undefined, e: any) { return !!e.free || e.creator_id === userId || !!(userId && (hasEpisodePurchase(userId,e.id)||hasLuckyDrawAccess(userId,e.series_id))); }
+function isMobileAppRequest(req: Request) {
+  return req.headers['x-lingying-native'] === '1' && (!req.headers.origin || isNativeAppOrigin(req.headers.origin));
+}
+function canWatch(userId: string | undefined, e: any, mobileApp = false) { return !!e.free || e.creator_id === userId || !!(userId && (hasEpisodePurchase(userId,e.id)||hasLuckyDrawAccess(userId,e.series_id)||(mobileApp&&hasMobileSubscriptionAccess(userId,e.series_id)))); }
 function episodeRow(episodeId: string) { return one(`SELECT e.*,${episodeDurationSql('e')} AS duration,${episodeFreeSql()} AS free,s.free_episodes,s.creator_id,s.status FROM episodes e JOIN series s ON s.id=e.series_id WHERE e.id=?`, episodeId); }
 function playbackViewer(req:Request,res:Response,create=false):string|undefined {
   if(req.user)return crypto.createHash('sha256').update('user:'+req.user.id).digest('hex');
@@ -115,6 +120,7 @@ export function createApp() {
   applyEpisodePriceCap();
   ensurePlatformOwnerAccess();
   initializePublisherProfiles();
+  ensureInitialMobileSubscriptionSelection();
   if(one("SELECT 1 FROM series_media_deletions WHERE status='pending' LIMIT 1")||one("SELECT 1 FROM episode_upload_sessions WHERE status<>'complete' AND (status<>'cancelled' OR cleanup_pending=1) LIMIT 1"))void finishInBackground(scheduleMediaCleanup()).catch(()=>{});
   const app = express();
   app.disable('x-powered-by');
@@ -153,6 +159,7 @@ export function createApp() {
     return runWithVerifiedStripeEventContext(verified.context,()=>{
       const risk=processRiskEvent(verifiedEvent);
       if(risk.handled){res.json({received:true,...risk});return;}
+      if(handleMobileSubscriptionStripeWebhook(verifiedEvent)){res.json({received:true,mobile_subscription:true});return;}
       const checkoutEvent=['checkout.session.completed','checkout.session.async_payment_succeeded','checkout.session.expired','checkout.session.async_payment_failed'].includes(verifiedEvent.type);
       if(checkoutEvent){
         const session=verifiedEvent.data.object as Stripe.Checkout.Session;
@@ -203,9 +210,10 @@ export function createApp() {
   registerPublisherProfiles(app,{catalogSelect,serializeSeries});
   registerDriveImportApi(app);
   registerLuckyDraw(app,{catalogSelect,serializeSeries});
+  registerMobileSubscription(app,{catalogSelect,serializeSeries});
   app.get('/api/health', (_req,res) => res.setHeader('X-LingYing-Upload-Policy','owner-duration-v1').setHeader('X-LingYing-Drive-Import','clipweave-v1').json({ ok: true, database: !!one('SELECT 1 AS ready') }));
   app.get('/api/config', async (_req,res) => {initializePromotions();if(config.payments==='stripe'&&stripeConfigured())await ensureStripeWebhookReady(stripe);return res.json({ brand: 'LingYing', languages: LANGUAGES, spokenLanguages:SPOKEN_LANGUAGES, genres: GENRES,standardGenres:STANDARD_GENRES,storyThemes:STORY_THEMES,formats:SERIES_FORMATS,creationTypes:CREATION_TYPES, passPromotion:{enabled:true},creatorPassConsent:{policyVersion:LEGAL_POLICY_VERSION,disclosureVersion:CREATOR_PASS_DISCLOSURE_VERSION},paymentMethods:{wechatPay:wechatPayEnabled()},paymentsMode: config.payments,paymentsReady:paymentsReady(),paymentsConfigured:stripeConfigured(),paymentSetup:stripeWebhookReadiness(),sandbox:config.sandbox,paymentsTestMode:stripeTestPayments()||config.payments==='demo',payoutsEnabled:config.payoutsEnabled&&!stripeTestPayments(),uploadsEnabled:!config.sandbox,usdToHkd: config.usdToHkd,
-    limits: { maxEpisodeSeconds: MAX_EPISODE_SECONDS, maxEpisodeBytes: MAX_EPISODE_BYTES, quotaBytes: DEFAULT_QUOTA_BYTES, activationHkd: 88, minimumPriceUsd: MIN_PRICE_CENTS/100,maximumPriceUsd:MAX_PRICE_CENTS/100, creatorShare: 0.7, minimumPayoutUsd: WITHDRAWAL_POLICY.minimumCents/100,minWalletFundingUsd:MIN_WALLET_FUNDING_CENTS/100,maxWalletFundingUsd:MAX_WALLET_FUNDING_CENTS/100 },withdrawalPolicy:WITHDRAWAL_POLICY,walletFunding:walletFundingOptions(config.fundingRewardsEnabled), demo: config.seed,episodeUpload:{mode:chunkedEpisodeUploadsEnabled()?'chunked':'multipart',chunkBytes:EPISODE_UPLOAD_CHUNK_BYTES}, runtime: (config as any).runtime || 'node', videoFormats: (config as any).videoFormats || ['mp4','mov','webm','m4v'], auth:{wechat:wechatAuthEnabled(),google:googleEnabled(),apple:appleEnabled(),email:emailAuthEnabled()} });});
+    limits: { maxEpisodeSeconds: MAX_EPISODE_SECONDS, maxEpisodeBytes: MAX_EPISODE_BYTES, quotaBytes: DEFAULT_QUOTA_BYTES, activationHkd: 88, minimumPriceUsd: MIN_PRICE_CENTS/100,maximumPriceUsd:MAX_PRICE_CENTS/100, creatorShare: 0.7, minimumPayoutUsd: WITHDRAWAL_POLICY.minimumCents/100,minWalletFundingUsd:MIN_WALLET_FUNDING_CENTS/100,maxWalletFundingUsd:MAX_WALLET_FUNDING_CENTS/100 },withdrawalPolicy:WITHDRAWAL_POLICY,walletFunding:walletFundingOptions(config.fundingRewardsEnabled), demo: config.seed,episodeUpload:{mode:chunkedEpisodeUploadsEnabled()?'chunked':'multipart',chunkBytes:EPISODE_UPLOAD_CHUNK_BYTES}, runtime: (config as any).runtime || 'node', videoFormats: (config as any).videoFormats || ['mp4','mov','webm','m4v'], auth:{wechat:wechatAuthEnabled(),google:googleEnabled(),apple:appleEnabled(),email:emailAuthEnabled(),requireEmailVerification:emailVerificationRequiredForLogin()} });});
   app.get('/api/auth/me', (req,res) => res.json({ user: req.user || null }));
   app.post('/api/auth/register', rateLimit('register', 12, 15 * 60_000), async (req,res) => {
     const body = registration.parse(req.body);
@@ -214,6 +222,11 @@ export function createApp() {
     try { run('INSERT INTO users (id,email,name,password_hash,language) VALUES (?,?,?,?,?)', userId, body.email, body.name, password, body.language); }
     catch (error) { if (one('SELECT id FROM users WHERE email=?', body.email)) throw new AppError(409,'EMAIL_EXISTS','An account with this email already exists.'); throw error; }
     await sendRegistrationVerification(userId);
+    if (emailVerificationRequiredForLogin()) {
+      destroySession(req,res,false);
+      res.status(201).json({ user: null, verification_required: true, email: body.email });
+      return;
+    }
     destroySession(req,res,false); const sessionToken = createSession(res,userId);
     const nativeToken = isNativeAppOrigin(req.headers.origin) && req.headers['x-lingying-native']==='1' ? { session_token: sessionToken } : {};
     res.status(201).json({ user: getUser(userId), ...nativeToken });
@@ -223,6 +236,9 @@ export function createApp() {
     const user = one('SELECT id,password_hash FROM users WHERE email=?', body.email.toLowerCase());
     const valid = await verifyPassword(body.password, user?.password_hash || 'not-found:00');
     assert(user && valid, 401, 'INVALID_LOGIN', 'The email or password is incorrect.');
+    if (emailVerificationRequiredForLogin() && !emailVerificationState(user.id).email_verified) {
+      throw new AppError(403, 'EMAIL_NOT_VERIFIED', 'Please verify your email address before signing in. Check your inbox or request a new verification email.');
+    }
     destroySession(req,res,false); const sessionToken = createSession(res,user.id);
     const nativeToken = isNativeAppOrigin(req.headers.origin) && req.headers['x-lingying-native']==='1' ? { session_token: sessionToken } : {};
     res.json({ user: getUser(user.id), ...nativeToken });
@@ -233,7 +249,7 @@ export function createApp() {
     run('UPDATE users SET name=?,language=? WHERE id=?', body.name, body.language, req.user!.id); res.json({ user: getUser(req.user!.id) });
   });
   app.get('/api/series', (req,res) => {
-    const query = z.object({ q: z.string().max(120).optional(), language: spokenLanguage.optional(), genre: z.enum(GENRES).optional(),theme:z.enum(STORY_THEMES).optional(),format:z.enum(SERIES_FORMATS).optional(),access:z.enum(SERIES_ACCESS_FILTERS).optional(),featured:z.enum(['true']).optional(), sort: z.enum(['popular','new','saved']).optional(), saved: z.enum(['true']).optional(), creation: z.enum(CREATION_TYPES).optional() }).parse(req.query);
+    const query = z.object({ q: z.string().max(120).optional(), language: spokenLanguage.optional(), genre: z.enum(GENRES).optional(),theme:z.enum(STORY_THEMES).optional(),format:z.enum(SERIES_FORMATS).optional(),access:z.enum(SERIES_ACCESS_FILTERS).optional(),featured:z.enum(['true']).optional(),mobile_pass:z.enum(['true']).optional(), sort: z.enum(['popular','new','saved']).optional(), saved: z.enum(['true']).optional(), creation: z.enum(CREATION_TYPES).optional() }).parse(req.query);
     const conditions = ["s.status='published'",publicSeriesAllowedSql('s')]; const params: any[] = [];
     if (query.q) { conditions.push(`(s.title LIKE ? OR s.description LIKE ? OR (${publisherNameSql()}) LIKE ?)`); params.push(`%${query.q}%`,`%${query.q}%`,`%${query.q}%`); }
     if (query.language) { conditions.push('s.language=?'); params.push(query.language); }
@@ -244,6 +260,7 @@ export function createApp() {
     if (query.creation) { conditions.push('s.creation_type=?'); params.push(query.creation); }
     if(query.access){conditions.push(`(${seriesAccessTypeSql()})=?`);params.push(query.access);}
     if(query.featured)conditions.push('s.featured=1 AND EXISTS (SELECT 1 FROM episodes suggested_episode WHERE suggested_episode.series_id=s.id)');
+    if(query.mobile_pass)conditions.push('EXISTS(SELECT 1 FROM mobile_subscription_series ms WHERE ms.series_id=s.id)');
     if (query.saved) { assert(req.user,401,'AUTH_REQUIRED','Sign in to view your list.'); conditions.push('EXISTS(SELECT 1 FROM saves sv WHERE sv.series_id=s.id AND sv.user_id=?)'); params.push(req.user.id); }
     const order = query.sort === 'new' ? 'julianday(COALESCE(sp.published_at,s.created_at)) DESC,s.rowid DESC' : query.sort === 'saved' ? 'saves DESC,s.views DESC' : 's.views DESC';
     res.json({ series: all(`${catalogSelect} WHERE ${conditions.join(' AND ')} ORDER BY ${order} LIMIT 150`, ...params).map(s => serializeSeries(s,req.user?.id)) });
@@ -255,9 +272,10 @@ export function createApp() {
     const progressByEpisode = viewerId
       ? new Map(all<{episode_id:string;seconds:number;updated_at:string}>('SELECT p.episode_id,p.seconds,p.updated_at FROM progress p JOIN episodes e ON e.id=p.episode_id WHERE p.user_id=? AND e.series_id=?',viewerId,id(req)).map(row=>[row.episode_id,row]))
       : null;
+    const mobileApp = isMobileAppRequest(req);
     const episodes = all(`SELECT e.id,e.series_id,e.title,e.number,${episodeDurationSql('e')} AS duration,e.bytes,(SELECT COUNT(*) FROM playback_sessions p WHERE p.episode_id=e.id AND p.counted_view=1) AS views,${episodeFreeSql()} AS free FROM episodes e JOIN series s ON s.id=e.series_id WHERE e.series_id=? ORDER BY e.number`,id(req)).map(e => {
       const saved = progressByEpisode?.get(e.id);
-      return {...e,free:!!e.free,unlocked:canWatch(req.user?.id,{...e,creator_id:s.creator_id}),...(saved?{progress_seconds:Number(saved.seconds)||0,progress_updated_at:saved.updated_at}:{})};
+      return {...e,free:!!e.free,unlocked:canWatch(req.user?.id,{...e,creator_id:s.creator_id},mobileApp),...(saved?{progress_seconds:Number(saved.seconds)||0,progress_updated_at:saved.updated_at}:{})};
     });
     res.json({ series: serializeSeries(s,req.user?.id), episodes });
   });
@@ -287,7 +305,7 @@ export function createApp() {
   app.post('/api/episodes/:id/media-token', requireAuth, rateLimit('media-token', 120, 60_000), (req, res) => {
     const e = episodeRow(id(req)); assert(e, 404, 'NOT_FOUND', 'Episode not found.');
     assertSeriesAvailable(e.series_id, { viewerId: req.user!.id, allowOwnerPreview: true });
-    assert(canWatch(req.user!.id, e), 403, 'EPISODE_LOCKED', 'Unlock this episode to watch.');
+    assert(canWatch(req.user!.id, e, isMobileAppRequest(req)), 403, 'EPISODE_LOCKED', 'Unlock this episode to watch.');
     const issued = issueMediaTicket(req.user!.id, e.id);
     res.json({ ticket: issued.ticket, url: `/api/episodes/${encodeURIComponent(e.id)}/stream?mt=${issued.ticket}`, expires_in_seconds: issued.expiresInSeconds });
   });
@@ -296,12 +314,12 @@ export function createApp() {
     const ticketUser = !req.user && typeof req.query.mt === 'string' ? verifyMediaTicket(req.query.mt, e.id) : undefined;
     const viewerId = req.user?.id || ticketUser;
     assertSeriesAvailable(e.series_id,{viewerId,allowOwnerPreview:true});
-    assert(canWatch(viewerId,e),403,'EPISODE_LOCKED','Unlock this episode to watch.');
+    assert(canWatch(viewerId,e,!!ticketUser||isMobileAppRequest(req)),403,'EPISODE_LOCKED','Unlock this episode to watch.');
     await serveObject(e.storage_key,req,res,'video/mp4');
   });
   app.post('/api/episodes/:id/playback', rateLimit('playback-start',90,60_000), (req,res)=>{
     const e=episodeRow(id(req));assert(e,404,'NOT_FOUND','Episode not found.');assertSeriesAvailable(e.series_id,{viewerId:req.user?.id,allowOwnerPreview:true});
-    assert(canWatch(req.user?.id,e),403,'EPISODE_LOCKED','Unlock this episode to watch.');
+    assert(canWatch(req.user?.id,e,isMobileAppRequest(req)),403,'EPISODE_LOCKED','Unlock this episode to watch.');
     if(e.creator_id===req.user?.id&&e.status!=='published'){res.json({excluded:true});return;}
     res.json(startPlayback(e.id,playbackViewer(req,res,true)!));
   });
@@ -309,20 +327,20 @@ export function createApp() {
     const {watchedMs}=z.object({watchedMs:z.number().int().min(0).max(Number.MAX_SAFE_INTEGER)}).parse(req.body);
     const viewer=playbackViewer(req,res);assert(viewer,404,'NOT_FOUND','Playback session not found.');
     const session=one('SELECT episode_id FROM playback_sessions WHERE id=? AND viewer_key=?',id(req),viewer);assert(session,404,'NOT_FOUND','Playback session not found.');
-    const e=episodeRow(session.episode_id);assert(e,404,'NOT_FOUND','Episode not found.');assertSeriesAvailable(e.series_id);assert(canWatch(req.user?.id,e),403,'EPISODE_LOCKED','This episode is unavailable.');
+    const e=episodeRow(session.episode_id);assert(e,404,'NOT_FOUND','Episode not found.');assertSeriesAvailable(e.series_id);assert(canWatch(req.user?.id,e,isMobileAppRequest(req)),403,'EPISODE_LOCKED','This episode is unavailable.');
     res.json(recordPlayback(id(req),viewer,watchedMs));
   });
-  app.get('/api/series/:id/unlock-quote',requireAuth,(req,res)=>res.json(quoteSeriesUnlock(req.user!.id,id(req))));
+  app.get('/api/series/:id/unlock-quote',requireAuth,(req,res)=>res.json(quoteSeriesUnlock(req.user!.id,id(req),isMobileAppRequest(req))));
   app.post('/api/series/:id/unlock-all',requireAuth,rateLimit('series-unlock',60,60_000),(req,res)=>{
     const body=z.object({revision:z.string().regex(/^[a-f0-9]{64}$/)}).strict().parse(req.body);
-    res.json({...unlockAllEpisodes(req.user!.id,id(req),body.revision),user:getUser(req.user!.id)});
+    res.json({...unlockAllEpisodes(req.user!.id,id(req),body.revision,isMobileAppRequest(req)),user:getUser(req.user!.id)});
   });
   app.post('/api/episodes/:id/unlock',requireAuth,(req,res)=>{
     const body=z.object({expected_price_cents:z.number().int().min(MIN_PRICE_CENTS).max(MAX_PRICE_CENTS).optional()}).passthrough().parse(req.body??{});
-    res.json({...unlockEpisode(req.user!.id,id(req),body.expected_price_cents),user:getUser(req.user!.id)});
+    res.json({...unlockEpisode(req.user!.id,id(req),body.expected_price_cents,isMobileAppRequest(req)),user:getUser(req.user!.id)});
   });
   app.post('/api/episodes/:id/progress', requireAuth, (req,res) => {
-    const e = episodeRow(id(req));assert(e,404,'NOT_FOUND','Episode not found.');assertSeriesAvailable(e.series_id,{viewerId:req.user?.id,allowOwnerPreview:true});assert(canWatch(req.user!.id,e),403,'EPISODE_LOCKED','Unlock this episode to watch.');
+    const e = episodeRow(id(req));assert(e,404,'NOT_FOUND','Episode not found.');assertSeriesAvailable(e.series_id,{viewerId:req.user?.id,allowOwnerPreview:true});assert(canWatch(req.user!.id,e,isMobileAppRequest(req)),403,'EPISODE_LOCKED','Unlock this episode to watch.');
     const { seconds } = z.object({ seconds: z.number().min(0).max(Math.max(MAX_EPISODE_SECONDS,e.duration)) }).parse(req.body);
     run("INSERT INTO progress (user_id,episode_id,seconds) VALUES (?,?,?) ON CONFLICT(user_id,episode_id) DO UPDATE SET seconds=excluded.seconds,updated_at=datetime('now')",req.user!.id,id(req),Math.min(seconds,e.duration)); res.json({ ok:true });
   });

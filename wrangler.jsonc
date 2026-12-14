@@ -65,6 +65,8 @@
     "EMAIL_PROVIDER": "cloudflare-binding",
     "CF_EMAIL_ACCOUNT_ID": "95040c4f244233138195b80657887486",
     "MAIL_FROM": "LingYing <accounts@contact.lingyingdrama.com>",
+    "REQUIRE_EMAIL_VERIFICATION_FOR_LOGIN": "true",
+    "EMAIL_VERIFICATION_PREVERIFIED_USER_IDS": "71d3aaea-5f30-47be-bb91-bedbbcff306a",
     "PUBLIC_APP_URL": "https://lingyingdrama.com",
     "STRIPE_SITE_ORIGIN": "https://aidramio.jimmy-tsoi2001.workers.dev"
   },

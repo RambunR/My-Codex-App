@@ -7,6 +7,7 @@ import { AdminMembers } from '../components/AdminMembers';
 import { ContentAdmin } from '../components/ContentAdmin';
 import { DriveImports } from '../components/DriveImports';
 import { LuckyDrawManagement } from '../components/LuckyDrawManagement';
+import { MobileSubscriptionAdmin } from '../components/MobileSubscriptionAdmin';
 import { PayoutPauseNotice } from '../components/PaymentReview';
 import { PaymentReviews } from '../components/PaymentReviews';
 import { PromoManagement } from '../components/PromoManagement';
@@ -56,6 +57,7 @@ function AdminContent() {
     'promotions',
     'publishers',
     'lucky-draw',
+    'mobile-pass',
     ...(user?.role === 'admin' && user.max_episode_seconds === null ? ['drive-imports'] : []),
   ];
   const tab = validTabs.includes(requestedTab) ? requestedTab : 'requests';
@@ -116,6 +118,7 @@ function AdminContent() {
           <button className={tab === 'drive-imports' ? 'active' : ''} onClick={() => setTab('drive-imports')}>{t('driveImportsTitle')}</button>
         )}
         <button className={tab === 'lucky-draw' ? 'active' : ''} onClick={() => setTab('lucky-draw')}>{t('luckyTitle')}</button>
+        <button className={tab === 'mobile-pass' ? 'active' : ''} onClick={() => setTab('mobile-pass')}>Mobile Pass (HK$88)</button>
         <button className={tab === 'content' ? 'active' : ''} onClick={() => setTab('content')}>{t('contentAdmin')}</button>
         <button className={tab === 'reports' ? 'active' : ''} onClick={() => setTab('reports')}>
           {t('adminReportsTab')}
@@ -132,6 +135,8 @@ function AdminContent() {
         <DriveImports key={user.id} />
       ) : tab === 'lucky-draw' ? (
         <LuckyDrawManagement key={user.id} />
+      ) : tab === 'mobile-pass' ? (
+        <MobileSubscriptionAdmin key={user.id} />
       ) : tab === 'publishers' ? (
         <PublisherManagement />
       ) : tab === 'promotions' ? (

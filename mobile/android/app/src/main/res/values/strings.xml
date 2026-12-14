@@ -1,7 +1,7 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
-    <string name="app_name">LingYing Drama</string>
-    <string name="title_activity_main">LingYing Drama</string>
+    <string name="app_name">LingYingDrama</string>
+    <string name="title_activity_main">LingYingDrama</string>
     <string name="package_name">com.hknovaxrproduction.lingying</string>
     <string name="custom_url_scheme">com.hknovaxrproduction.lingying</string>
 </resources>

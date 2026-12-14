@@ -284,3 +284,45 @@ test('a rejected Cloudflare send keeps the public acknowledgement generic and re
     assert.ok(warnings.every(warning=>!warning.includes(user.email)&&!warning.includes('cf_local_test_email_key')&&!warning.includes('private provider detail')));
   }finally{restore();}
 });
+
+test('when requireEmailVerificationForLogin is enabled, password signup requires email verification before login while preverified accounts can sign in immediately',async()=>{
+  const previousFlag=config.requireEmailVerificationForLogin;
+  const previousPreverified=[...config.preverifiedUserIds];
+  config.requireEmailVerificationForLogin=true;
+  try{
+    assert.equal((await request('/api/config')).data.auth.requireEmailVerification,true);
+    const email=randomUUID()+'@example.test';
+    const before=messages.length;
+    const reg=await request('/api/auth/register',{name:'Verified Required Viewer',email,password},'',201);
+    assert.equal(reg.data.user,null);
+    assert.equal(reg.data.verification_required,true);
+    assert.equal(reg.data.email,email);
+    assert.equal(reg.session,'','unverified signup must not issue a session cookie');
+    await settle();
+    assert.equal(messages.length,before+1);
+    const {token}=tokenFrom(messages.at(-1));
+    // Wrong password still returns 401 INVALID_LOGIN (does not leak verification status).
+    assert.equal((await request('/api/auth/login',{email,password:'WrongPassword123!'},'',401)).data.error.code,'INVALID_LOGIN');
+    // Valid password while unverified is rejected with 403 EMAIL_NOT_VERIFIED and no session.
+    const blocked=await request('/api/auth/login',{email,password},'',403);
+    assert.equal(blocked.data.error.code,'EMAIL_NOT_VERIFIED');
+    assert.equal(blocked.session,'');
+    // Completing verification unlocks email/password sign-in.
+    await request('/api/auth/verify-email',{token});
+    const ok=await request('/api/auth/login',{email,password});
+    assert.equal(ok.data.user.email,email);
+    assert.equal(ok.data.user.email_verified,true);
+    assert.ok(ok.session);
+    // Preverified reviewer test account IDs are allowed to sign in immediately.
+    const reviewerEmail=randomUUID()+'@example.test';
+    await request('/api/auth/register',{name:'Play Reviewer',email:reviewerEmail,password},'',201,{'X-Forwarded-For':'192.0.2.55'});
+    const reviewerRow=one<{id:string}>('SELECT id FROM users WHERE email=?',reviewerEmail)!;
+    config.preverifiedUserIds=[reviewerRow.id];
+    const reviewerLogin=await request('/api/auth/login',{email:reviewerEmail,password});
+    assert.equal(reviewerLogin.data.user.id,reviewerRow.id);
+    assert.equal(reviewerLogin.data.user.email_verified,true);
+  }finally{
+    config.requireEmailVerificationForLogin=previousFlag;
+    config.preverifiedUserIds=previousPreverified;
+  }
+});

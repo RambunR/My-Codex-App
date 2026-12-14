@@ -5,7 +5,7 @@ import {drawDate} from '../lucky-draw-utils';
 export {drawDate} from '../lucky-draw-utils';
 import {Link} from 'react-router-dom';
 import {Gift,Sparkles,Ticket,ArrowRight,Check,Clock3,LockKeyhole} from 'lucide-react';
-import {api,ApiError,useApi} from '../api';
+import {api,apiUrl,ApiError,useApi} from '../api';
 import {useApp} from '../context';
 import {useI18n} from '../i18n';
 import {Button,ErrorState,Loading,SeriesCard} from '../ui';
@@ -35,7 +35,7 @@ function LuckyDrawContent(){
    const delay=window.matchMedia('(prefers-reduced-motion: reduce)').matches?0:650;
    const [reply]=await Promise.all([api<DrawResponse>('/api/lucky-draw/draw',{method:'POST',body:JSON.stringify({request_id:key}),signal:AbortSignal.timeout(20000)}),new Promise(resolve=>window.setTimeout(resolve,delay))]);
    if(!mounted.current)return;clearPending();setPage(1);state.refresh();pool.refresh();
-   if(delay&&reply.draw.series?.cover){const cover=new Image();cover.src=reply.draw.series.cover;await Promise.race([cover.decode().catch(()=>{}),new Promise(resolve=>window.setTimeout(resolve,1500))]);}
+   if(delay&&reply.draw.series?.cover){const cover=new Image();cover.src=apiUrl(reply.draw.series.cover);await Promise.race([cover.decode().catch(()=>{}),new Promise(resolve=>window.setTimeout(resolve,1500))]);}
    if(!mounted.current)return;setPrize(reply.draw);setPhase(delay?'revealing':'revealed');
    if(delay)await new Promise(resolve=>window.setTimeout(resolve,1450));
    if(!mounted.current)return;setPhase('revealed');setDetailPrize(reply.draw);

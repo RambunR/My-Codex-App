@@ -5,7 +5,7 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>en</string>
 	<key>CFBundleDisplayName</key>
-        <string>LingYing Drama</string>
+	<string>LingYingDrama</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
@@ -48,9 +48,9 @@
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
 	<key>NSCameraUsageDescription</key>
-	<string>LingYing Drama uses the camera only if you choose to upload cover artwork or video clips in Creator Studio.</string>
+	<string>LingYingDrama uses the camera only if you choose to upload cover artwork or video clips in Creator Studio.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
-	<string>LingYing Drama accesses your photo library only when you pick cover artwork or video episodes to upload in Creator Studio.</string>
+	<string>LingYingDrama accesses your photo library only when you pick cover artwork or video episodes to upload in Creator Studio.</string>
 	<key>CFBundleURLTypes</key>
 	<array>
 		<dict>
