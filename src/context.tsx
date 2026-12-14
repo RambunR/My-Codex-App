@@ -2,7 +2,7 @@ import type {CheckoutChoice} from '../shared/wechat-pay';
 import { createContext,useContext,useEffect,useState,type ReactNode } from 'react';
 import { Check, AlertCircle, X, ShieldCheck } from 'lucide-react';
 import { api,post } from './api';
-import { isNativeApp, openExternalUrl } from './native';
+import { closeExternalBrowser, getNativeToken, isNativeApp, openExternalUrl, setNativeToken } from './native';
 import type { User } from '../shared/config';
 import type {CreatorPassConsent} from '../shared/creator-pass-consent';
 import { useI18n } from './i18n';
@@ -17,14 +17,48 @@ export function AppProvider({children}:{children:ReactNode}){
   const {t,locale}=useI18n();const[user,setUser]=useState<User|null>(null);const[ready,setReady]=useState(false);
   const[config,setConfig]=useState<AppConfig>({brand:'LingYing',paymentsMode:'disabled',usdToHkd:7.8,demo:false,limits:{}});
   const[toasts,setToasts]=useState<Toast[]>([]);const[payment,setPayment]=useState<Checkout|null>(null);const[busy,setBusy]=useState(false);
-  const refreshUser=async()=>{const d=await api('/api/auth/me');setUser(d.user);};
-  useEffect(()=>{Promise.all([api('/api/auth/me').then(d=>setUser(d.user)),api<AppConfig>('/api/config').then(setConfig)]).catch(()=>{}).finally(()=>setReady(true));},[]);
+  const refreshUser=async()=>{
+    if(isNativeApp()&&!getNativeToken()){setUser(null);return;}
+    const d=await api('/api/auth/me');setUser(d.user);
+  };
+  useEffect(()=>{
+    const native=isNativeApp();
+    const authTask=native&&!getNativeToken()?Promise.resolve().then(()=>setUser(null)):api('/api/auth/me').then(d=>setUser(d.user));
+    Promise.all([authTask,api<AppConfig>('/api/config').then(setConfig)]).catch(()=>{}).finally(()=>setReady(true));
+  },[]);
   useEffect(()=>{
     if(!isNativeApp())return;
-    const sync=()=>{if(document.visibilityState==='visible')void refreshUser().catch(()=>{});};
+    const sync=()=>{if(document.visibilityState==='visible'&&getNativeToken())void refreshUser().catch(()=>{});};
     document.addEventListener('visibilitychange',sync);
     window.addEventListener('focus',sync);
-    return()=>{document.removeEventListener('visibilitychange',sync);window.removeEventListener('focus',sync);};
+    const appPlugin=(window as any).Capacitor?.Plugins?.App;
+    let urlHandle:any;
+    if(appPlugin?.addListener){
+      void Promise.resolve(appPlugin.addListener('appUrlOpen',async({url}:{url?:string})=>{
+        if(!url||!url.startsWith('lingying://auth-callback'))return;
+        await closeExternalBrowser();
+        try{
+          const parsed=new URL(url);
+          const code=parsed.searchParams.get('code');
+          const err=parsed.searchParams.get('error');
+          if(err){
+            window.dispatchEvent(new CustomEvent('lingying:oauth-error',{detail:{error:err}}));
+            return;
+          }
+          if(code){
+            const res=await post<{ok:boolean;session_token?:string;user?:User;next?:string}>('/api/auth/mobile-exchange',{code});
+            if(res.session_token)setNativeToken(res.session_token);
+            if(res.user){
+              setUser(res.user);
+              window.dispatchEvent(new CustomEvent('lingying:oauth-success',{detail:{next:res.next||'/',name:res.user.name}}));
+            }
+          }
+        }catch{
+          window.dispatchEvent(new CustomEvent('lingying:oauth-error',{detail:{error:'google_failed'}}));
+        }
+      })).then(h=>{urlHandle=h;});
+    }
+    return()=>{document.removeEventListener('visibilitychange',sync);window.removeEventListener('focus',sync);urlHandle?.remove?.();};
   },[]);
   useDefaultSearchMetadata(locale,!!config.sandbox);
   const toast=(message:string,error=false)=>{const id=Date.now()+Math.random();setToasts(v=>[...v.slice(-2),{id,message,error}]);window.setTimeout(()=>setToasts(v=>v.filter(x=>x.id!==id)),5500);};

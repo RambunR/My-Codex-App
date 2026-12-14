@@ -1,15 +1,18 @@
-/* Cover pixels always fit inside the frame. Blank space belongs to the frame,
-   never to a cropped or stretched derivative of the publisher's artwork. */
+/* Display thumbnails fill their poster/hero frames cleanly without black letterbox bars.
+   Studio cover-artwork editor previews still use contain so publishers see the full source frame. */
 img.cover-artwork-image,
 .poster>img.cover-artwork-image,
 .series-card:hover .poster>img.cover-artwork-image,
 .hero-art>img.cover-artwork-image{
-  object-fit:contain;object-position:center;background:#000;transform:none;filter:none;
+  object-fit:cover;object-position:center 20%;background:#120b1f;transform:none;filter:none;
 }
-.cover-artwork-frame,.poster.cover-artwork-frame,.hero-art.cover-artwork-frame{background:#000;overflow:hidden;position:relative;}
-.cover-artwork-frame>.cover-artwork-image{display:block;width:100%;height:100%;}
-body .ranking-row>img,body .continue-card>img,body .studio-series-image>img,body .content-admin-row>img,body .unlock-preview>img{
+.cover-artwork-editor-frame>img.cover-artwork-image{
   object-fit:contain;object-position:center;background:#000;
+}
+.cover-artwork-frame,.poster.cover-artwork-frame,.hero-art.cover-artwork-frame{background:#120b1f;overflow:hidden;position:relative;}
+.cover-artwork-frame>.cover-artwork-image{display:block;width:100%;height:100%;}
+body .ranking-row>img,body .continue-card>img,body .cover-thumbnail>img,body .studio-series-image>img,body .content-admin-row>img,body .unlock-preview>img{
+  object-fit:cover;object-position:center 20%;background:#120b1f;
 }
 .video-player>.player-poster{object-fit:contain;object-position:center;background:#000;filter:brightness(.32);}
 .cover-panel .cover-artwork-editor-frame{display:flex;align-items:center;justify-content:center;width:100%;border:1px solid #ffffff20;border-radius:8px;margin-top:18px;}

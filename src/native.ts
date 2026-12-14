@@ -1,9 +1,44 @@
 const NATIVE_TOKEN_KEY = 'lingying-native-session';
 
+export interface PlayBillingPurchase {
+  purchaseToken: string;
+  productId: string;
+  orderId?: string;
+  purchaseTime?: number;
+  expiryTimeMillis?: number;
+  autoRenewing?: boolean;
+}
+
+export interface PlayBillingProductInfo {
+  productId: string;
+  title?: string;
+  name?: string;
+  formattedPrice?: string;
+  priceCurrencyCode?: string;
+  priceAmountMicros?: number;
+}
+
+export interface PlayBillingBridge {
+  purchaseSubscription?: (opts: { productId: string; userId?: string }) => Promise<PlayBillingPurchase>;
+  queryActiveSubscriptions?: () => Promise<{ purchases: PlayBillingPurchase[] }>;
+  queryInAppProducts?: (opts: { productIds: string[] }) => Promise<{ products: PlayBillingProductInfo[] }>;
+  purchaseInAppProduct?: (opts: { productId: string; userId?: string }) => Promise<PlayBillingPurchase>;
+  consumePurchase?: (opts: { purchaseToken: string }) => Promise<{ ok: boolean; purchaseToken?: string }>;
+  queryUnconsumedInAppPurchases?: () => Promise<{ purchases: PlayBillingPurchase[] }>;
+}
+
 interface CapacitorGlobal {
   isNativePlatform?: () => boolean;
   Plugins?: {
-    Browser?: { open?: (opts: { url: string }) => Promise<void> };
+    Browser?: {
+      open?: (opts: { url: string; presentationStyle?: string }) => Promise<void>;
+      close?: () => Promise<void>;
+    };
+    App?: {
+      addListener?: (eventName: string, listener: (data: any) => void) => Promise<{ remove?: () => void }> | { remove?: () => void };
+      exitApp?: () => void;
+    };
+    PlayBilling?: PlayBillingBridge;
   };
 }
 
@@ -14,10 +49,21 @@ export function isNativeApp(): boolean {
   return window.location.protocol === 'capacitor:';
 }
 
+export function getPlayBilling(): PlayBillingBridge | undefined {
+  if (typeof window === 'undefined') return undefined;
+  return (window as unknown as { Capacitor?: CapacitorGlobal }).Capacitor?.Plugins?.PlayBilling;
+}
+
+/**
+ * Native app session tokens live strictly in sessionStorage so every cold app launch
+ * requires signing in or registering again, while keeping the session active during
+ * the current app run (including OAuth Custom Tab & Play Billing handoffs).
+ */
 export function getNativeToken(): string | null {
   if (!isNativeApp()) return null;
   try {
-    const token = localStorage.getItem(NATIVE_TOKEN_KEY);
+    localStorage.removeItem(NATIVE_TOKEN_KEY);
+    const token = sessionStorage.getItem(NATIVE_TOKEN_KEY);
     return token && /^[a-f0-9]{64}$/.test(token) ? token : null;
   } catch {
     return null;
@@ -27,8 +73,9 @@ export function getNativeToken(): string | null {
 export function setNativeToken(token: string | null | undefined): void {
   if (!isNativeApp()) return;
   try {
-    if (token && /^[a-f0-9]{64}$/.test(token)) localStorage.setItem(NATIVE_TOKEN_KEY, token);
-    else localStorage.removeItem(NATIVE_TOKEN_KEY);
+    localStorage.removeItem(NATIVE_TOKEN_KEY);
+    if (token && /^[a-f0-9]{64}$/.test(token)) sessionStorage.setItem(NATIVE_TOKEN_KEY, token);
+    else sessionStorage.removeItem(NATIVE_TOKEN_KEY);
   } catch {
     // Ignore storage denial
   }
@@ -50,4 +97,14 @@ export async function openExternalUrl(url: string): Promise<void> {
     }
   }
   window.location.assign(url);
+}
+
+export async function closeExternalBrowser(): Promise<void> {
+  if (typeof window === 'undefined') return;
+  const cap = (window as unknown as { Capacitor?: CapacitorGlobal }).Capacitor;
+  try {
+    await cap?.Plugins?.Browser?.close?.();
+  } catch {
+    // Ignore if already closed
+  }
 }

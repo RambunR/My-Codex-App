@@ -193,8 +193,6 @@ export function MobilePass() {
         productId: match.productId,
         purchaseToken: match.purchaseToken,
         orderId: match.orderId,
-        expiryTimeMillis: match.expiryTimeMillis,
-        autoRenewing: match.autoRenewing ?? true,
       });
       if (verified.user) setUser(verified.user);
       else await refreshUser();

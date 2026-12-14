@@ -49,7 +49,7 @@ function cookieToken(req: Request): string | undefined {
   return token && /^[a-f0-9]{64}$/.test(token) ? token : undefined;
 }
 export function readSession(req: Request, _res: Response, next: NextFunction) {
-  const token = cookieToken(req) || bearerToken(req);
+  const token = req.headers['x-lingying-native'] === '1' ? bearerToken(req) : (cookieToken(req) || bearerToken(req));
   if (token) {
     const s = one<{ user_id: string }>('SELECT user_id FROM sessions WHERE token_hash=? AND expires_at>?', digest(token), Date.now());
     if (s) req.user = getUser(s.user_id);

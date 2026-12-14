@@ -3,6 +3,25 @@ export const MOBILE_SUBSCRIPTION_CURRENCY = 'HKD' as const;
 export const MOBILE_SUBSCRIPTION_PRODUCT_ID = 'lingying_mobile_monthly_88hkd';
 export const MOBILE_SUBSCRIPTION_MIN_SERIES = 20;
 
+export const MOBILE_WALLET_FEE_PERCENT = 10;
+
+export interface MobileWalletPackage {
+  productId: string;
+  grossUsdCents: number;
+  feeUsdCents: number;
+  netUsdCents: number;
+}
+
+export const MOBILE_WALLET_PACKAGES: readonly MobileWalletPackage[] = [
+  { productId: 'lingying_wallet_25usd', grossUsdCents: 2500, feeUsdCents: 250, netUsdCents: 2250 },
+  { productId: 'lingying_wallet_50usd', grossUsdCents: 5000, feeUsdCents: 500, netUsdCents: 4500 },
+  { productId: 'lingying_wallet_100usd', grossUsdCents: 10000, feeUsdCents: 1000, netUsdCents: 9000 },
+] as const;
+
+export function findMobileWalletPackage(productId: string): MobileWalletPackage | undefined {
+  return MOBILE_WALLET_PACKAGES.find(pkg => pkg.productId === productId);
+}
+
 export interface MobileSubscriptionState {
   active: boolean;
   status: 'inactive' | 'active' | 'canceled' | 'expired';
@@ -35,7 +54,25 @@ CREATE TABLE IF NOT EXISTS mobile_subscription_meta (
  key TEXT PRIMARY KEY,
  value TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS mobile_oauth_codes (
+ code_hash TEXT PRIMARY KEY,
+ user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+ next_path TEXT NOT NULL,
+ expires_at INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS google_play_wallet_topups (
+ purchase_token_hash TEXT PRIMARY KEY,
+ user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+ product_id TEXT NOT NULL,
+ order_id TEXT,
+ gross_usd_cents INTEGER NOT NULL CHECK(gross_usd_cents > 0),
+ fee_usd_cents INTEGER NOT NULL CHECK(fee_usd_cents >= 0),
+ net_usd_cents INTEGER NOT NULL CHECK(net_usd_cents > 0),
+ created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
 CREATE INDEX IF NOT EXISTS mobile_sub_series_created ON mobile_subscription_series(created_at);
 CREATE INDEX IF NOT EXISTS mobile_subs_status ON mobile_subscriptions(status, current_period_end);
 CREATE INDEX IF NOT EXISTS mobile_subs_external ON mobile_subscriptions(provider, external_id);
+CREATE INDEX IF NOT EXISTS mobile_oauth_codes_expiry ON mobile_oauth_codes(expires_at);
+CREATE INDEX IF NOT EXISTS gp_wallet_topups_user ON google_play_wallet_topups(user_id, created_at);
 `;

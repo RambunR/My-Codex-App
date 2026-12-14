@@ -8,12 +8,16 @@ import { AppError, assert } from './errors.js';
 import { getUser, rateLimit, requireAdmin, requireAuth } from './auth.js';
 import { publicAppUrl, stripeSiteOrigin } from './origins.js';
 import { publicSeriesAllowedSql } from './moderation.js';
-import { stripe, stripeConfigured, stripeModeMatches } from './finance.js';
+import { addLedger, stripe, stripeConfigured, stripeModeMatches } from './finance.js';
+import { accountIdColumn, accountTable, financeAccount } from './payment-state.js';
 import {
   MOBILE_SUBSCRIPTION_CURRENCY,
   MOBILE_SUBSCRIPTION_MIN_SERIES,
   MOBILE_SUBSCRIPTION_PRICE_HKD_CENTS,
   MOBILE_SUBSCRIPTION_PRODUCT_ID,
+  MOBILE_WALLET_FEE_PERCENT,
+  MOBILE_WALLET_PACKAGES,
+  findMobileWalletPackage,
   type MobileSubscriptionState,
 } from '../shared/mobile-subscription.js';
 
@@ -37,13 +41,25 @@ export interface VerifiedGooglePlaySubscription {
   obfuscatedExternalAccountId?: string;
 }
 
+export interface VerifiedGooglePlayProductPurchase {
+  productId: string;
+  orderId?: string;
+  purchaseState: number; // 0 = Purchased
+  consumptionState: number; // 0 = Yet to be consumed, 1 = Consumed
+}
+
 type GooglePlayVerifier = (purchaseToken: string, expectedProductId: string) => Promise<VerifiedGooglePlaySubscription>;
+type GooglePlayProductVerifier = (purchaseToken: string, expectedProductId: string) => Promise<VerifiedGooglePlayProductPurchase>;
 let customGooglePlayVerifier: GooglePlayVerifier | null = null;
+let customGooglePlayProductVerifier: GooglePlayProductVerifier | null = null;
 let cachedGoogleAccessToken: { token: string; expiresAtMs: number; clientEmail: string } | null = null;
 
-/** Unit-test hook to inject a deterministic Google Play API verifier without live network calls. */
+/** Unit-test hooks to inject deterministic Google Play API verifiers without live network calls. */
 export function setGooglePlayVerifierForTest(verifier: GooglePlayVerifier | null) {
   customGooglePlayVerifier = verifier;
+}
+export function setGooglePlayProductVerifierForTest(verifier: GooglePlayProductVerifier | null) {
+  customGooglePlayProductVerifier = verifier;
 }
 
 function base64Url(input: Buffer | string): string {
@@ -185,6 +201,56 @@ async function verifyGooglePlaySubscriptionLive(purchaseToken: string, expectedP
     autoRenew: autoRenew && status === 'active',
     acknowledged: true,
     obfuscatedExternalAccountId: payload.externalAccountIdentifiers?.obfuscatedExternalAccountId,
+  };
+}
+
+async function verifyGooglePlayProductLive(purchaseToken: string, expectedProductId: string): Promise<VerifiedGooglePlayProductPurchase> {
+  if (customGooglePlayProductVerifier) {
+    return customGooglePlayProductVerifier(purchaseToken, expectedProductId);
+  }
+  const accessToken = await getGooglePlayAccessToken();
+  const pkg = encodeURIComponent(config.googlePlayPackageName || 'com.hknovaxrproduction.lingying');
+  const prod = encodeURIComponent(expectedProductId);
+  const tok = encodeURIComponent(purchaseToken);
+  const url = `https://androidpublisher.googleapis.com/androidpublisher/v3/applications/${pkg}/purchases/products/${prod}/tokens/${tok}`;
+  const resp = await fetch(url, {
+    method: 'GET',
+    signal: AbortSignal.timeout(10_000),
+    headers: { Authorization: `Bearer ${accessToken}` },
+  });
+  if (resp.status === 404 || resp.status === 400 || resp.status === 410) {
+    await resp.body?.cancel();
+    throw new AppError(400, 'INVALID_PURCHASE_TOKEN', 'Google Play could not verify this wallet top-up purchase.');
+  }
+  if (!resp.ok) {
+    await resp.body?.cancel();
+    throw new AppError(502, 'PLAY_VERIFY_FAILED', 'Google Play purchase verification temporarily failed.');
+  }
+  const payload = (await resp.json()) as {
+    purchaseState?: number;
+    consumptionState?: number;
+    orderId?: string;
+  };
+  const purchaseState = typeof payload.purchaseState === 'number' ? payload.purchaseState : -1;
+  const consumptionState = typeof payload.consumptionState === 'number' ? payload.consumptionState : 0;
+
+  // Server-side consume fallback so the user can buy this top-up package again even if the client disconnects.
+  if (purchaseState === 0 && consumptionState === 0) {
+    const consumeUrl = `https://androidpublisher.googleapis.com/androidpublisher/v3/applications/${pkg}/purchases/products/${prod}/tokens/${tok}:consume`;
+    await fetch(consumeUrl, {
+      method: 'POST',
+      signal: AbortSignal.timeout(10_000),
+      headers: { Authorization: `Bearer ${accessToken}` },
+    })
+      .then(r => r.body?.cancel())
+      .catch(() => {});
+  }
+
+  return {
+    productId: expectedProductId,
+    orderId: payload.orderId,
+    purchaseState,
+    consumptionState,
   };
 }
 
@@ -415,6 +481,93 @@ export function registerMobileSubscription(
     res.json({
       ok: true,
       subscription: mobileSubscriptionState(req.user!.id),
+      user: getUser(req.user!.id),
+    });
+  });
+
+  app.get('/api/wallet/google-play/packages', (_req, res) => {
+    res.json({
+      fee_percent: MOBILE_WALLET_FEE_PERCENT,
+      currency: 'USD',
+      packages: MOBILE_WALLET_PACKAGES,
+    });
+  });
+
+  app.post('/api/wallet/google-play/verify', requireAuth, rateLimit('wallet-gp-verify', 30, 60_000), async (req, res) => {
+    const body = z
+      .object({
+        productId: z.string().trim().min(1).max(120),
+        purchaseToken: z.string().trim().min(12).max(512),
+        orderId: z.string().trim().max(120).optional(),
+      })
+      .parse(req.body);
+    const pkg = findMobileWalletPackage(body.productId);
+    assert(pkg, 400, 'INVALID_PRODUCT', 'Unsupported wallet funding package.');
+
+    const tokenHash = crypto.createHash('sha256').update(body.purchaseToken).digest('hex');
+    const existing = one<{ user_id: string; net_usd_cents: number }>(
+      'SELECT user_id, net_usd_cents FROM google_play_wallet_topups WHERE purchase_token_hash=?',
+      tokenHash,
+    );
+    if (existing) {
+      assert(existing.user_id === req.user!.id, 409, 'PURCHASE_ALREADY_LINKED', 'This Google Play purchase was already credited to another account.');
+      res.json({
+        ok: true,
+        alreadyCredited: true,
+        credited_usd_cents: existing.net_usd_cents,
+        fee_percent: MOBILE_WALLET_FEE_PERCENT,
+        user: getUser(req.user!.id),
+      });
+      return;
+    }
+
+    const verified = await verifyGooglePlayProductLive(body.purchaseToken, pkg.productId);
+    assert(verified.purchaseState === 0, 402, 'PURCHASE_NOT_COMPLETED', 'This Google Play purchase is not completed.');
+
+    const netMicros = pkg.netUsdCents * 10000;
+    const grossLabel = `US$${(pkg.grossUsdCents / 100).toFixed(2)}`;
+    const feeLabel = `US$${(pkg.feeUsdCents / 100).toFixed(2)}`;
+    const netLabel = `US$${(pkg.netUsdCents / 100).toFixed(2)}`;
+
+    const credited = transaction(() => {
+      const dupe = one<{ user_id: string }>(
+        'SELECT user_id FROM google_play_wallet_topups WHERE purchase_token_hash=?',
+        tokenHash,
+      );
+      if (dupe) {
+        assert(dupe.user_id === req.user!.id, 409, 'PURCHASE_ALREADY_LINKED', 'This Google Play purchase was already credited to another account.');
+        return false;
+      }
+      const acct = financeAccount(req.user!.id);
+      assert(acct && acct.wallet_micros <= Number.MAX_SAFE_INTEGER - netMicros, 409, 'BALANCE_LIMIT', 'This credit would exceed the supported wallet balance.');
+      run(
+        'INSERT INTO google_play_wallet_topups (purchase_token_hash, user_id, product_id, order_id, gross_usd_cents, fee_usd_cents, net_usd_cents) VALUES (?,?,?,?,?,?,?)',
+        tokenHash,
+        req.user!.id,
+        pkg.productId,
+        verified.orderId || body.orderId || null,
+        pkg.grossUsdCents,
+        pkg.feeUsdCents,
+        pkg.netUsdCents,
+      );
+      run(`UPDATE ${accountTable()} SET wallet_micros=wallet_micros+? WHERE ${accountIdColumn()}=?`, netMicros, req.user!.id);
+      addLedger(
+        req.user!.id,
+        'funding',
+        netMicros,
+        `gp-wallet:${tokenHash.slice(0, 16)}`,
+        `Google Play Wallet Top-Up · ${grossLabel} (10% LingYingDrama app fee -${feeLabel} → credited ${netLabel})`,
+      );
+      return true;
+    });
+
+    res.json({
+      ok: true,
+      alreadyCredited: !credited,
+      gross_usd_cents: pkg.grossUsdCents,
+      fee_usd_cents: pkg.feeUsdCents,
+      credited_usd_cents: pkg.netUsdCents,
+      fee_percent: MOBILE_WALLET_FEE_PERCENT,
       user: getUser(req.user!.id),
     });
   });

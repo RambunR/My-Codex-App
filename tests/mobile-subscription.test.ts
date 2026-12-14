@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { randomUUID } from 'node:crypto';
+import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import type { Server } from 'node:http';
 
 const dir = await mkdtemp(path.join(tmpdir(), 'lingying-mobile-sub-'));
@@ -15,8 +15,8 @@ process.env.SEED_DEMO = 'false';
 const { db, run, one } = await import('../server/db');
 const { config } = await import('../server/config');
 const { AppError } = await import('../server/errors');
-const { ensureInitialMobileSubscriptionSelection, setGooglePlayVerifierForTest } = await import('../server/mobile-subscription');
-const { MOBILE_SUBSCRIPTION_PRICE_HKD_CENTS, MOBILE_SUBSCRIPTION_PRODUCT_ID } = await import('../shared/mobile-subscription');
+const { ensureInitialMobileSubscriptionSelection, setGooglePlayVerifierForTest, setGooglePlayProductVerifierForTest } = await import('../server/mobile-subscription');
+const { MOBILE_SUBSCRIPTION_PRICE_HKD_CENTS, MOBILE_SUBSCRIPTION_PRODUCT_ID, MOBILE_WALLET_FEE_PERCENT } = await import('../shared/mobile-subscription');
 
 let server: Server;
 let base: string;
@@ -63,6 +63,7 @@ before(async () => {
 
 after(async () => {
   setGooglePlayVerifierForTest(null);
+  setGooglePlayProductVerifierForTest(null);
   if (server) await new Promise<void>(resolve => server.close(() => resolve()));
   db.close();
   await rm(dir, { recursive: true, force: true });
@@ -140,17 +141,24 @@ test('server fails closed without Play verifier, rejects forged tokens, uses aut
   assert.equal(webLocked.data.episodes[1].unlocked, false);
   await request(`/api/episodes/${assignedSeriesId}-ep2/media-token`, {}, viewer.cookie, 403);
 
+  // Native app requests ignore cookies when no Bearer token is provided (fresh login on app open)
+  const nativeLogin = await request('/api/auth/login', { email: 'normal-sub@example.test', password }, '', 200, 'POST', MOBILE_APP_HEADERS);
+  assert.match(nativeLogin.data.session_token, /^[a-f0-9]{64}$/);
+  const viewerNativeHeaders = { ...MOBILE_APP_HEADERS, Authorization: `Bearer ${nativeLogin.data.session_token}` };
+  const cookieOnlyNative = await request('/api/auth/me', undefined, viewer.cookie, 200, 'GET', MOBILE_APP_HEADERS);
+  assert.equal(cookieOnlyNative.data.user, null);
+
   // Subscribed user inside MOBILE APP gets free access & $0 quote on admin-assigned series
-  const mobileUnlocked = await request(`/api/series/${assignedSeriesId}`, undefined, viewer.cookie, 200, 'GET', MOBILE_APP_HEADERS);
+  const mobileUnlocked = await request(`/api/series/${assignedSeriesId}`, undefined, '', 200, 'GET', viewerNativeHeaders);
   assert.equal(mobileUnlocked.data.episodes[1].unlocked, true);
-  const mediaTok = await request(`/api/episodes/${assignedSeriesId}-ep2/media-token`, {}, viewer.cookie, 200, 'POST', MOBILE_APP_HEADERS);
+  const mediaTok = await request(`/api/episodes/${assignedSeriesId}-ep2/media-token`, {}, '', 200, 'POST', viewerNativeHeaders);
   assert.ok(mediaTok.data.ticket);
-  const quote = await request(`/api/series/${assignedSeriesId}/unlock-quote`, undefined, viewer.cookie, 200, 'GET', MOBILE_APP_HEADERS);
+  const quote = await request(`/api/series/${assignedSeriesId}/unlock-quote`, undefined, '', 200, 'GET', viewerNativeHeaders);
   assert.equal(quote.data.episode_count, 0);
   assert.equal(quote.data.total_micros, 0);
 
   // Unassigned series remains LOCKED even for mobile app subscribers
-  await request(`/api/episodes/${unassignedSeriesId}-ep2/media-token`, {}, viewer.cookie, 403, 'POST', MOBILE_APP_HEADERS);
+  await request(`/api/episodes/${unassignedSeriesId}-ep2/media-token`, {}, '', 403, 'POST', viewerNativeHeaders);
 
   // P1 RTDN webhook: expiration/revocation from Google Play Pub/Sub immediately revokes access
   const prevRtdnToken = config.googlePlayRtdnToken;
@@ -167,10 +175,83 @@ test('server fails closed without Play verifier, rejects forged tokens, uses aut
     assert.equal(synced.data.status, 'expired');
 
     // Access is immediately revoked even inside mobile app!
-    const afterExpire = await request(`/api/series/${assignedSeriesId}`, undefined, viewer.cookie, 200, 'GET', MOBILE_APP_HEADERS);
+    const afterExpire = await request(`/api/series/${assignedSeriesId}`, undefined, '', 200, 'GET', viewerNativeHeaders);
     assert.equal(afterExpire.data.episodes[1].unlocked, false);
-    await request(`/api/episodes/${assignedSeriesId}-ep2/media-token`, {}, viewer.cookie, 403, 'POST', MOBILE_APP_HEADERS);
+    await request(`/api/episodes/${assignedSeriesId}-ep2/media-token`, {}, '', 403, 'POST', viewerNativeHeaders);
   } finally {
     config.googlePlayRtdnToken = prevRtdnToken;
   }
+});
+
+test('Google Play wallet funding packages apply 10% app fee, verify server-side, prevent replay, and support mobile OAuth code exchange', async () => {
+  const buyer = await request('/api/auth/register', { name: 'Wallet Buyer', email: 'wallet-buyer@example.test', password }, '', 201);
+  const thief = await request('/api/auth/register', { name: 'Token Thief', email: 'wallet-thief@example.test', password }, '', 201);
+
+  // Package catalog exposes US$25 -> US$22.50, US$50 -> US$45.00, US$100 -> US$90.00 (10% fee)
+  const catalog = await request('/api/wallet/google-play/packages');
+  assert.equal(catalog.data.fee_percent, MOBILE_WALLET_FEE_PERCENT);
+  assert.equal(catalog.data.packages.length, 3);
+  assert.deepEqual(
+    catalog.data.packages.map((p: any) => [p.productId, p.grossUsdCents, p.feeUsdCents, p.netUsdCents]),
+    [
+      ['lingying_wallet_25usd', 2500, 250, 2250],
+      ['lingying_wallet_50usd', 5000, 500, 4500],
+      ['lingying_wallet_100usd', 10000, 1000, 9000],
+    ],
+  );
+
+  // Fail closed without Play credentials/verifier
+  setGooglePlayProductVerifierForTest(null);
+  await request('/api/wallet/google-play/verify', {
+    productId: 'lingying_wallet_25usd',
+    purchaseToken: 'forged-wallet-token-123456',
+  }, buyer.cookie, 503);
+
+  const validTopUpToken = 'gp-wallet-valid-' + randomUUID();
+  setGooglePlayProductVerifierForTest(async (purchaseToken, expectedProductId) => {
+    if (purchaseToken !== validTopUpToken) {
+      throw new AppError(400, 'INVALID_PURCHASE_TOKEN', 'Google Play could not verify this wallet top-up purchase.');
+    }
+    return { productId: expectedProductId, orderId: 'GPA.1234-5678', purchaseState: 0, consumptionState: 0 };
+  });
+
+  // Reject forged token
+  await request('/api/wallet/google-play/verify', {
+    productId: 'lingying_wallet_25usd',
+    purchaseToken: 'invalid-wallet-token-000000',
+  }, buyer.cookie, 400);
+
+  // Valid US$25 top-up credits exactly US$22.50 (22,500,000 micros)
+  const credited = await request('/api/wallet/google-play/verify', {
+    productId: 'lingying_wallet_25usd',
+    purchaseToken: validTopUpToken,
+  }, buyer.cookie);
+  assert.equal(credited.data.ok, true);
+  assert.equal(credited.data.credited_usd_cents, 2250);
+  assert.equal(credited.data.user.wallet_micros, 22_500_000);
+
+  // Replay by same user is idempotent (does not double credit)
+  const replay = await request('/api/wallet/google-play/verify', {
+    productId: 'lingying_wallet_25usd',
+    purchaseToken: validTopUpToken,
+  }, buyer.cookie);
+  assert.equal(replay.data.alreadyCredited, true);
+  assert.equal(replay.data.user.wallet_micros, 22_500_000);
+
+  // Replay by another user fails with 409
+  await request('/api/wallet/google-play/verify', {
+    productId: 'lingying_wallet_25usd',
+    purchaseToken: validTopUpToken,
+  }, thief.cookie, 409);
+
+  // Single-use mobile OAuth exchange returns a fresh Bearer session token and cannot be replayed
+  const code = randomBytes(32).toString('hex');
+  const codeHash = createHash('sha256').update(code).digest('hex');
+  run('INSERT INTO mobile_oauth_codes (code_hash,user_id,next_path,expires_at) VALUES (?,?,?,?)', codeHash, buyer.data.user.id, '/shop', Date.now() + 60_000);
+  const exchanged = await request('/api/auth/mobile-exchange', { code });
+  assert.equal(exchanged.data.ok, true);
+  assert.equal(exchanged.data.user.id, buyer.data.user.id);
+  assert.equal(exchanged.data.next, '/shop');
+  assert.match(exchanged.data.session_token, /^[a-f0-9]{64}$/);
+  await request('/api/auth/mobile-exchange', { code }, '', 401);
 });

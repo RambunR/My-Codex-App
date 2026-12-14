@@ -6,7 +6,7 @@ import {config} from './config.js';
 import {publicRedirect} from './origins.js';
 import {one,run,transaction} from './db.js';
 import {assert} from './errors.js';
-import {createSession,destroySession,rateLimit,requireAuth,verifyPassword} from './auth.js';
+import {createSession,destroySession,getUser,rateLimit,requireAuth,verifyPassword} from './auth.js';
 import {emailVerificationState,markEmailVerified} from './email-auth.js';
 import {mailEnabled} from './mail.js';
 import {LANGUAGES} from '../shared/config.js';
@@ -41,7 +41,18 @@ function redirectUri(){
   assert(!config.production||origin.protocol==='https:',503,'GOOGLE_UNAVAILABLE','Google sign-in requires an HTTPS application URL.');
   return origin.origin+'/api/auth/google/callback';
 }
-function start(req:Request,res:Response,intent:'signin'|'link',next:unknown,locale:unknown){
+const MOBILE_NEXT_PREFIX='__mobile__:';
+const MOBILE_CODE_TTL_MS=2*60_000;
+function escapeHtmlAttr(value:string){return value.replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
+function sendMobileAppHandoff(res:Response,deepLink:string){
+  const escaped=escapeHtmlAttr(deepLink);
+  res.status(200);
+  res.setHeader('Content-Type','text/html; charset=utf-8');
+  res.setHeader('Cache-Control','no-store');
+  res.setHeader('Referrer-Policy','no-referrer');
+  res.send(`<!doctype html><html lang="en"><head><meta charset="utf-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/><meta http-equiv="refresh" content="0;url=${escaped}"/><title>Returning to LingYingDrama…</title><style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#140d22;color:#f5f0ff;font-family:system-ui,-apple-system,sans-serif;text-align:center;padding:24px}a{display:inline-block;margin-top:16px;padding:12px 24px;border-radius:12px;background:linear-gradient(135deg,#d2b6ff,#edacd7);color:#200e30;font-weight:700;text-decoration:none}</style></head><body><div><h2>Signing you in…</h2><p>Returning to the LingYingDrama app.</p><a href="${escaped}">Open LingYingDrama</a></div></body></html>`);
+}
+function start(req:Request,res:Response,intent:'signin'|'link',next:unknown,locale:unknown,mobile=false){
   requireGoogle();
   const state=crypto.randomBytes(32).toString('hex');
   const browser=crypto.randomBytes(32).toString('hex');
@@ -50,7 +61,8 @@ function start(req:Request,res:Response,intent:'signin'|'link',next:unknown,loca
   const fingerprint=sessionHash(req);
   if(intent==='link')assert(fingerprint&&req.user,401,'AUTH_REQUIRED','Sign in again before connecting Google.');
   const language=typeof locale==='string'&&LANGUAGES.some(l=>l.code===locale)?locale:'en';
-  const destination=intent==='link'?'/account':safeGoogleNext(next);
+  const safeDest=intent==='link'?'/account':safeGoogleNext(next);
+  const destination=mobile&&intent==='signin'?MOBILE_NEXT_PREFIX+safeDest:safeDest;
   const uri=redirectUri();
   run('DELETE FROM oauth_attempts WHERE expires_at<?',Date.now());
   run('INSERT INTO oauth_attempts (state_hash,browser_hash,nonce,code_verifier,next_path,language,intent,user_id,session_hash,expires_at) VALUES (?,?,?,?,?,?,?,?,?,?)',digest(state),digest(browser),nonce,verifier,destination,language,intent,req.user?.id||null,fingerprint,Date.now()+TTL);
@@ -121,7 +133,22 @@ export function registerGoogleAuth(app:Express){
     const user=one('SELECT password_hash FROM users WHERE id=?',req.user!.id)!;
     res.json({wechat:{linked:!!one('SELECT 1 FROM wechat_identities WHERE user_id=?',req.user!.id)},google:identity?{linked:true,email:identity.email}:{linked:false},apple:apple?{linked:true,email:apple.email}:{linked:false},password:passwordEnabled(user.password_hash)});
   });
-  app.get('/api/auth/google/start',rateLimit('google-start',30,15*60_000),(req,res)=>{res.redirect(302,start(req,res,'signin',req.query.next,req.query.language));});
+  app.get('/api/auth/google/start',rateLimit('google-start',30,15*60_000),(req,res)=>{res.redirect(302,start(req,res,'signin',req.query.next,req.query.language,req.query.mobile==='1'));});
+  app.post('/api/auth/mobile-exchange',rateLimit('mobile-oauth-exchange',30,15*60_000),(req,res)=>{
+    const {code}=z.object({code:z.string().trim().regex(/^[a-f0-9]{64}$/)}).parse(req.body);
+    const exchanged=transaction(()=>{
+      run('DELETE FROM mobile_oauth_codes WHERE expires_at<?',Date.now());
+      const row=one<{code_hash:string;user_id:string;next_path:string;expires_at:number}>('SELECT * FROM mobile_oauth_codes WHERE code_hash=?',digest(code));
+      if(!row||row.expires_at<=Date.now())return null;
+      run('DELETE FROM mobile_oauth_codes WHERE code_hash=?',row.code_hash);
+      return row;
+    });
+    assert(exchanged,401,'OAUTH_CODE_INVALID','Your sign-in link has expired. Please try again.');
+    const user=getUser(exchanged.user_id);
+    assert(user,404,'NOT_FOUND','Account not found.');
+    const session_token=createSession(res,exchanged.user_id);
+    res.json({ok:true,session_token,user,next:safeGoogleNext(exchanged.next_path)});
+  });
   app.post('/api/auth/google/link',requireAuth,rateLimit('google-link',10,15*60_000),async(req,res)=>{
     requireGoogle();const body=z.object({password:z.string().min(1).max(128),next:z.string().optional(),language:z.string().optional()}).parse(req.body);
     const user=one('SELECT password_hash FROM users WHERE id=?',req.user!.id)!;
@@ -140,10 +167,24 @@ export function registerGoogleAuth(app:Express){
       checkSession(req,attempt);
       const uid=connect(attempt,profile);
       markEmailVerified(uid,profile.email);
+      if(attempt.next_path.startsWith(MOBILE_NEXT_PREFIX)){
+        const mobileDest=safeGoogleNext(attempt.next_path.slice(MOBILE_NEXT_PREFIX.length));
+        const exchangeCode=crypto.randomBytes(32).toString('hex');
+        run('DELETE FROM mobile_oauth_codes WHERE expires_at<?',Date.now());
+        run('INSERT INTO mobile_oauth_codes (code_hash,user_id,next_path,expires_at) VALUES (?,?,?,?)',digest(exchangeCode),uid,mobileDest,Date.now()+MOBILE_CODE_TTL_MS);
+        const q=new URLSearchParams({code:exchangeCode,next:mobileDest});
+        sendMobileAppHandoff(res,`lingying://auth-callback?${q.toString()}`);
+        return;
+      }
       destroySession(req,res,false);createSession(res,uid);
       res.redirect(303,publicRedirect(attempt.intent==='link'?'/account?google=linked':attempt.next_path));
     }catch(error){
       const reason=error instanceof FlowError?error.code:'google_failed';
+      if(attempt?.next_path?.startsWith(MOBILE_NEXT_PREFIX)){
+        const q=new URLSearchParams({error:reason});
+        sendMobileAppHandoff(res,`lingying://auth-callback?${q.toString()}`);
+        return;
+      }
       const query=new URLSearchParams({error:reason});
       if(attempt?.intent==='link')res.redirect(303,publicRedirect('/account?'+query.toString()));
       else{query.set('next',attempt?.next_path||'/');res.redirect(303,publicRedirect('/auth?'+query.toString()));}

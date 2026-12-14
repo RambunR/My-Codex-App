@@ -11,9 +11,6 @@ const config: CapacitorConfig = {
     allowNavigation: [
       'lingyingdrama.com',
       '*.lingyingdrama.com',
-      'checkout.stripe.com',
-      'accounts.google.com',
-      'appleid.apple.com',
     ],
   },
   ios: {

@@ -3,7 +3,7 @@ import { useEffect,useState } from 'react';
 import { Link,useNavigate,useParams,useSearchParams } from 'react-router-dom';
 import { Play,ArrowUpRight,ArrowRight,Plus,Check,Sparkles,Globe2,Clapperboard,Film,Bookmark,LockKeyhole,Share2,SlidersHorizontal,Search,Flame,Clock3,ArrowDownUp,Heart,Eye,Tags,Coins,Flag,Crown } from 'lucide-react';
 import { useApi,post,api,ApiError } from '../api';
-import { isNativeApp } from '../native';
+import { isNativeApp, openExternalUrl } from '../native';
 import {useSearchMetadata,searchSeriesFromPublic,searchClientOrigin} from '../useSearchMetadata';
 import {staticSearchDocument,seriesSearchDocument,missingSearchDocument} from '../../shared/search-discovery';
 import { useApp } from '../context';
@@ -52,11 +52,30 @@ export function Home(){
   return <div className="page catalog-page home-page"><div className="home-heading"><div><span className="eyebrow"><span className="tiny-dot"/>{t('heroEyebrow')}</span><h1>{t('heroTitle').replace('\n',' ')}</h1></div><span className="home-heading-note"><Globe2 size={15}/>{t('worldTitle')}</span></div>
     {heroLoading?<div className="hero hero-bounded skeleton"/>:heroAvailable?<SuggestedHero suggestions={highlights} fallback={all[0]}/>:heroError?<ErrorState error={heroError} retry={()=>{refresh();featured.refresh();}}/>:<Empty title={t('noResults')} action={<Link to="/studio" className="button primary">{t('startCreating')}</Link>}/>}
     <div className="genre-bar" role="group" aria-label={t('genre')}>{['all','romance','romantic-comedy','fantasy','thriller','drama','comedy','sci-fi','animation','ai'].map(g=><button key={g} className={genre===g?'active':''} aria-pressed={genre===g} onClick={()=>setGenre(g)}>{g==='ai'&&<Sparkles size={14}/>} {t(g==='ai'?'aiStories':g==='all'?'all':g==='animation'?formatKey(g):genreKey(g))}</button>)}<Link to="/browse" className="genre-more" aria-label={t('allGenres')}><SlidersHorizontal size={17}/></Link></div>
-    {isNativeApp()&&<Link to="/mobile-pass" className="mobile-pass-home-banner">
+    {isNativeApp()?(
+      <button type="button" className="creator-pass-home-banner" onClick={()=>void openExternalUrl('https://lingyingdrama.com/studio')}>
+        <span className="creator-pass-home-icon"><Clapperboard size={19} aria-hidden="true"/></span>
+        <div>
+          <strong>{locale==='zh-TW'?'創作者通行證 · 上傳您的原創短劇':locale==='zh-CN'?'创作者通行证 · 上传您的原创短剧':locale==='ja'?'クリエイターパス · 短編ドラマを配信':locale==='ko'?'크리에이터 패스 · 숏드라마 업로드':'Creator Pass · Upload Your Short Drama'}</strong>
+          <small>{locale==='zh-TW'?'前往官方網站 lingyingdrama.com 開通創作者通行證，上傳短劇並賺取 70% 收益分潤':locale==='zh-CN'?'前往官方网站 lingyingdrama.com 开通创作者通行证，上传短剧并赚取 70% 收益分润':locale==='ja'?'lingyingdrama.com にアクセスしてクリエイターパスを有効化し、作品をアップロードしよう':'Go to lingyingdrama.com on the web to activate Creator Pass, upload your short dramas & earn 70%'}</small>
+        </div>
+        <ArrowUpRight size={17} aria-hidden="true"/>
+      </button>
+    ):(
+      <Link to="/studio" className="creator-pass-home-banner">
+        <span className="creator-pass-home-icon"><Clapperboard size={19} aria-hidden="true"/></span>
+        <div>
+          <strong>{locale==='zh-TW'?'創作者通行證 · 上傳您的原創短劇':locale==='zh-CN'?'创作者通行证 · 上传您的原创短剧':locale==='ja'?'クリエイターパス · 短編ドラマを配信':locale==='ko'?'크리에이터 패스 · 숏드라마 업로드':'Creator Pass · Upload Your Short Drama'}</strong>
+          <small>{locale==='zh-TW'?'前往網站創作者中心開通通行證，上傳您的短劇作品並享有 70% 收益分潤':locale==='zh-CN'?'前往网站创作者中心开通通行证，上传您的短剧作品并享有 70% 收益分润':'Open Creator Studio to activate Creator Pass, upload your short dramas & earn 70%'}</small>
+        </div>
+        <ArrowUpRight size={17} aria-hidden="true"/>
+      </Link>
+    )}
+    {isNativeApp()&&<Link to="/shop" className="mobile-pass-home-banner">
       <span className="mobile-pass-home-icon"><Crown size={19} aria-hidden="true"/></span>
       <div>
         <strong>{locale==='zh-TW'?'手機月費通行證 · HK$88 / 月':locale==='zh-CN'?'手机月费通行证 · HK$88 / 月':locale==='ja'?'モバイルパス · HK$88 / 月':locale==='ko'?'모바일 패스 · HK$88 / 월':'Mobile Pass · HK$88 / month'}</strong>
-        <small>{user?.mobile_subscription?.active?(locale==='zh-TW'?'會員生效中 · 免費暢看本月專屬片單':locale==='zh-CN'?'会员生效中 · 免费畅看本月专属片单':'Pass Active · Watch this month’s mobile-exclusive dramas'):(locale==='zh-TW'?'本月專屬免費短劇，僅限手機 App 會員觀看':locale==='zh-CN'?'本月专属免费短剧，仅限手机 App 会员观看':'Watch this month’s curated dramas freely in the mobile app')}</small>
+        <small>{user?.mobile_subscription?.active?(locale==='zh-TW'?'會員生效中 · 前往商店查看點數與專屬片單':locale==='zh-CN'?'会员生效中 · 前往商店查看点数与专属片单':'Pass Active · Open Shop for wallet & exclusive dramas'):(locale==='zh-TW'?'本月專屬免費短劇，僅限手機 App 會員觀看 · 前往商店':locale==='zh-CN'?'本月专属免费短剧，仅限手机 App 会员观看 · 前往商店':'Watch this month’s curated dramas freely in the mobile app · Open Shop')}</small>
       </div>
       <ArrowRight size={17} aria-hidden="true"/>
     </Link>}

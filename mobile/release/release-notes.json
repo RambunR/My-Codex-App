@@ -1,7 +1,7 @@
 {
-  "en-US": "LingYingDrama v1.2.3:\n• Server-verified Google Play Billing (v8) Mobile Pass (HK$88/mo) with strict acknowledgement & renewal sync\n• New Home section: This Month's Free Mobile-Exclusive Dramas curated by admins\n• Native mobile layout, thumbnail loading fix, and email verification for email/password accounts",
-  "zh-TW": "靈映（LingYingDrama v1.2.3）：\n• 全面升級伺服器驗證 Google Play 訂閱（HK$88/月手機通行證），支援即時續訂與取消狀態同步\n• 首頁新增「本月手機會員專屬免費短劇」專區\n• 原生手機介面、海報縮圖載入修正與電郵驗證登入",
-  "zh-CN": "灵映（LingYingDrama v1.2.3）：\n• 全面升级服务器验证 Google Play 订阅（HK$88/月手机通行证），支持实时续订与取消状态同步\n• 首页新增「本月手机会员专属免费短剧」专区\n• 原生手机界面、海报缩略图加载修复与邮箱验证登录",
-  "ja-JP": "LingYingDrama v1.2.3:\n• サーバー検証付き Google Play 定期購入（月額HK$88モバイルパス）と自動更新・解約同期を強化\n• ホームに「今月のモバイル会員限定・無料ドラマ」セクションを新設\n• モバイル専用UI、サムネイル表示修正、メール認証ログインに対応",
-  "ko-KR": "LingYingDrama v1.2.3:\n• 서버 검증 기반 Google Play 정기결제(월 HK$88 모바일 패스) 및 갱신·해지 실시간 동기화 강화\n• 홈 화면 '이달의 모바일 구독 전용 무료 드라마' 섹션 신설\n• 모바일 전용 UI, 썸네일 로딩 수정 및 이메일 인증 로그인 지원"
+  "en-US": "LingYingDrama v1.2.4:\n• New Shop Corner showing your wallet balance, HK$88/mo Mobile Pass, and US$25 / US$50 / US$100 Google Play wallet top-up packages (10% app payment fee clearly disclosed)\n• Fixed Google Sign-In via Chrome Custom Tabs + required sign-in/register on every app launch\n• Redesigned full-bleed mobile hero cover, edge-to-edge thumbnails, smooth vertical scrolling, spaced genre chips, and Creator Pass web studio promo",
+  "zh-TW": "靈映（LingYingDrama v1.2.4）：\n• 全新「商店」分頁：一次查看錢包餘額、HK$88/月手機通行證與 US$25 / US$50 / US$100 儲值點數包（清楚標示 10% App 付款手續費）\n• 修正 Google 登入流程（使用系統瀏覽器安全驗證）並要求每次開啟 App 登入或註冊\n• 全面優化首頁全幅海報封面、縮圖比例、順暢上下捲動、分類按鈕邊距與創作者通行證推廣",
+  "zh-CN": "灵映（LingYingDrama v1.2.4）：\n• 全新「商店」分页：一站查看钱包余额、HK$88/月手机通行证与 US$25 / US$50 / US$100 充值点数包（明确标注 10% App 付款手续费）\n• 修复 Google 登录流程（使用系统浏览器安全验证）并要求每次打开 App 登录或注册\n• 全面优化首页全幅海报封面、缩略图比例、顺畅上下滚动、分类按钮边距与创作者通行证推广",
+  "ja-JP": "LingYingDrama v1.2.4:\n• 新設「ショップ」タブ：残高、月額HK$88モバイルパス、US$25/US$50/US$100チャージパック（10%アプリ決済手数料を明記）をまとめて表示\n• Google ログインを安全に修正し、アプリ起動ごとのログイン／登録に対応\n• ホームのフルブリードカバー、サムネイル比率、縦スクロール、ジャンル余白、クリエイターパス案内を刷新",
+  "ko-KR": "LingYingDrama v1.2.4:\n• 신규 '스토어' 탭: 지갑 잔액, 월 HK$88 모바일 패스, US$25/US$50/US$100 충전 패키지(앱 결제 수수료 10% 명시) 한눈에 확인\n• Google 로그인 오류 수정 및 앱 실행 시 로그인/회원가입 절차 강화\n• 홈 풀블리드 커버, 썸네일 비율, 부드러운 세로 스크롤, 장르 버튼 여백 및 크리에이터 패스 안내 개선"
 }
