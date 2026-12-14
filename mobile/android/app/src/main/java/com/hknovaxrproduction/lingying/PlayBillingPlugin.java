@@ -70,6 +70,7 @@ public class PlayBillingPlugin extends Plugin implements PurchasesUpdatedListene
     @PluginMethod
     public void purchaseSubscription(PluginCall call) {
         String productId = call.getString("productId", "lingying_mobile_monthly_88hkd");
+        String userId = call.getString("userId", "");
         Activity activity = getActivity();
         if (activity == null) {
             call.reject("Activity unavailable.");
@@ -100,9 +101,12 @@ public class PlayBillingPlugin extends Plugin implements PurchasesUpdatedListene
                         .setProductDetails(details)
                         .setOfferToken(offerToken)
                         .build();
-                BillingFlowParams flowParams = BillingFlowParams.newBuilder()
-                        .setProductDetailsParamsList(Collections.singletonList(pdParams))
-                        .build();
+                BillingFlowParams.Builder flowBuilder = BillingFlowParams.newBuilder()
+                        .setProductDetailsParamsList(Collections.singletonList(pdParams));
+                if (userId != null && !userId.trim().isEmpty()) {
+                    flowBuilder.setObfuscatedAccountId(userId.trim());
+                }
+                BillingFlowParams flowParams = flowBuilder.build();
 
                 pendingPurchaseCall = call;
                 pendingProductId = productId;
@@ -174,7 +178,13 @@ public class PlayBillingPlugin extends Plugin implements PurchasesUpdatedListene
             AcknowledgePurchaseParams ackParams = AcknowledgePurchaseParams.newBuilder()
                     .setPurchaseToken(purchase.getPurchaseToken())
                     .build();
-            billingClient.acknowledgePurchase(ackParams, ackResult -> call.resolve(toPurchaseJson(purchase, fallbackProductId)));
+            billingClient.acknowledgePurchase(ackParams, ackResult -> {
+                if (ackResult.getResponseCode() == BillingClient.BillingResponseCode.OK) {
+                    call.resolve(toPurchaseJson(purchase, fallbackProductId));
+                } else {
+                    call.reject("Google Play purchase acknowledgement failed (" + ackResult.getResponseCode() + "): " + ackResult.getDebugMessage());
+                }
+            });
         } else {
             call.resolve(toPurchaseJson(purchase, fallbackProductId));
         }

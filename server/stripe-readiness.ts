@@ -5,6 +5,7 @@ export const REQUIRED_STRIPE_EVENTS=[
   'checkout.session.completed','checkout.session.async_payment_succeeded',
   'checkout.session.async_payment_failed','checkout.session.expired',
   'charge.refunded','charge.dispute.created','charge.dispute.closed',
+  'customer.subscription.updated','customer.subscription.deleted','invoice.paid',
 ]as const;
 export interface StripeWebhookReadiness {status:'unchecked'|'pending'|'ready'|'error';code?:string}
 const EXPECTED_ACCOUNT='acct_1StBIYJ6Er233b9c';

@@ -1,9 +1,10 @@
+import crypto from 'node:crypto';
 import type express from 'express';
 import type Stripe from 'stripe';
 import { z } from 'zod';
 import { all, one, run, transaction } from './db.js';
 import { config } from './config.js';
-import { assert } from './errors.js';
+import { AppError, assert } from './errors.js';
 import { getUser, rateLimit, requireAdmin, requireAuth } from './auth.js';
 import { publicAppUrl, stripeSiteOrigin } from './origins.js';
 import { publicSeriesAllowedSql } from './moderation.js';
@@ -25,6 +26,174 @@ interface MobileSubRow {
   price_hkd_cents: number;
   current_period_end: string | null;
   auto_renew: number;
+}
+
+export interface VerifiedGooglePlaySubscription {
+  productId: string;
+  status: 'active' | 'canceled' | 'expired';
+  currentPeriodEnd: string;
+  autoRenew: boolean;
+  acknowledged: boolean;
+  obfuscatedExternalAccountId?: string;
+}
+
+type GooglePlayVerifier = (purchaseToken: string, expectedProductId: string) => Promise<VerifiedGooglePlaySubscription>;
+let customGooglePlayVerifier: GooglePlayVerifier | null = null;
+let cachedGoogleAccessToken: { token: string; expiresAtMs: number; clientEmail: string } | null = null;
+
+/** Unit-test hook to inject a deterministic Google Play API verifier without live network calls. */
+export function setGooglePlayVerifierForTest(verifier: GooglePlayVerifier | null) {
+  customGooglePlayVerifier = verifier;
+}
+
+function base64Url(input: Buffer | string): string {
+  return Buffer.from(input).toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/g, '');
+}
+
+async function getGooglePlayAccessToken(): Promise<string> {
+  const raw = config.googlePlayServiceAccountJson.trim();
+  assert(raw, 503, 'PLAY_BILLING_UNAVAILABLE', 'Google Play subscription verification is not configured on the server.');
+  let creds: { client_email?: string; private_key?: string; token_uri?: string };
+  try {
+    creds = JSON.parse(raw);
+  } catch {
+    throw new AppError(503, 'PLAY_BILLING_UNAVAILABLE', 'Google Play verification credentials are invalid.');
+  }
+  assert(
+    typeof creds.client_email === 'string' && creds.client_email.includes('@') && typeof creds.private_key === 'string' && creds.private_key.includes('PRIVATE KEY'),
+    503,
+    'PLAY_BILLING_UNAVAILABLE',
+    'Google Play verification credentials are incomplete.',
+  );
+
+  const nowMs = Date.now();
+  if (cachedGoogleAccessToken && cachedGoogleAccessToken.clientEmail === creds.client_email && cachedGoogleAccessToken.expiresAtMs > nowMs + 60_000) {
+    return cachedGoogleAccessToken.token;
+  }
+
+  const iat = Math.floor(nowMs / 1000);
+  const exp = iat + 3600;
+  const header = base64Url(JSON.stringify({ alg: 'RS256', typ: 'JWT' }));
+  const claim = base64Url(
+    JSON.stringify({
+      iss: creds.client_email,
+      scope: 'https://www.googleapis.com/auth/androidpublisher',
+      aud: creds.token_uri || 'https://oauth2.googleapis.com/token',
+      iat,
+      exp,
+    }),
+  );
+  const signingInput = `${header}.${claim}`;
+  const signer = crypto.createSign('RSA-SHA256');
+  signer.update(signingInput);
+  signer.end();
+  const signature = base64Url(signer.sign(creds.private_key));
+  const assertion = `${signingInput}.${signature}`;
+
+  const tokenRes = await fetch(creds.token_uri || 'https://oauth2.googleapis.com/token', {
+    method: 'POST',
+    signal: AbortSignal.timeout(10_000),
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({
+      grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer',
+      assertion,
+    }),
+  });
+  if (!tokenRes.ok) {
+    await tokenRes.body?.cancel();
+    throw new AppError(502, 'PLAY_VERIFY_FAILED', 'Could not authenticate with Google Play Developer API.');
+  }
+  const tokenJson = (await tokenRes.json()) as { access_token?: string; expires_in?: number };
+  assert(typeof tokenJson.access_token === 'string' && tokenJson.access_token.length > 0, 502, 'PLAY_VERIFY_FAILED', 'Google Play token response was invalid.');
+  cachedGoogleAccessToken = {
+    token: tokenJson.access_token,
+    expiresAtMs: nowMs + Math.max(300, Number(tokenJson.expires_in || 3600) - 120) * 1000,
+    clientEmail: creds.client_email,
+  };
+  return tokenJson.access_token;
+}
+
+async function verifyGooglePlaySubscriptionLive(purchaseToken: string, expectedProductId: string): Promise<VerifiedGooglePlaySubscription> {
+  if (customGooglePlayVerifier) {
+    return customGooglePlayVerifier(purchaseToken, expectedProductId);
+  }
+  const accessToken = await getGooglePlayAccessToken();
+  const pkg = encodeURIComponent(config.googlePlayPackageName || 'com.hknovaxrproduction.lingying');
+  const tok = encodeURIComponent(purchaseToken);
+  const url = `https://androidpublisher.googleapis.com/androidpublisher/v3/applications/${pkg}/purchases/subscriptionsv2/tokens/${tok}`;
+  const resp = await fetch(url, {
+    method: 'GET',
+    signal: AbortSignal.timeout(10_000),
+    headers: { Authorization: `Bearer ${accessToken}` },
+  });
+  if (resp.status === 404 || resp.status === 400 || resp.status === 410) {
+    await resp.body?.cancel();
+    throw new AppError(400, 'INVALID_PURCHASE_TOKEN', 'Google Play could not verify this subscription purchase token.');
+  }
+  if (!resp.ok) {
+    await resp.body?.cancel();
+    throw new AppError(502, 'PLAY_VERIFY_FAILED', 'Google Play subscription verification temporarily failed.');
+  }
+  const payload = (await resp.json()) as {
+    subscriptionState?: string;
+    acknowledgementState?: string;
+    externalAccountIdentifiers?: { obfuscatedExternalAccountId?: string };
+    lineItems?: Array<{
+      productId?: string;
+      expiryTime?: string;
+      autoRenewingPlan?: { autoRenewEnabled?: boolean };
+    }>;
+  };
+  const lineItem = (payload.lineItems || []).find(item => item.productId === expectedProductId);
+  assert(lineItem && typeof lineItem.expiryTime === 'string', 400, 'INVALID_PRODUCT', 'Google Play purchase does not match LingYing Mobile Pass.');
+  const expiryMs = Date.parse(lineItem.expiryTime);
+  assert(Number.isFinite(expiryMs), 502, 'PLAY_VERIFY_FAILED', 'Google Play returned an invalid subscription expiry.');
+
+  const state = payload.subscriptionState || '';
+  const acknowledged = payload.acknowledgementState === 'ACKNOWLEDGEMENT_STATE_ACKNOWLEDGED';
+  const autoRenew = lineItem.autoRenewingPlan?.autoRenewEnabled === true;
+
+  let status: 'active' | 'canceled' | 'expired' = 'expired';
+  if (
+    (state === 'SUBSCRIPTION_STATE_ACTIVE' || state === 'SUBSCRIPTION_STATE_IN_GRACE_PERIOD') &&
+    expiryMs > Date.now()
+  ) {
+    status = 'active';
+  } else if (state === 'SUBSCRIPTION_STATE_CANCELED') {
+    status = expiryMs > Date.now() ? 'active' : 'canceled';
+  } else {
+    status = 'expired';
+  }
+
+  // Server-side acknowledgement fallback so Google Play never auto-refunds after 3 days.
+  if (!acknowledged && status === 'active') {
+    const ackUrl = `https://androidpublisher.googleapis.com/androidpublisher/v3/applications/${pkg}/purchases/subscriptions/${encodeURIComponent(expectedProductId)}/tokens/${tok}:acknowledge`;
+    await fetch(ackUrl, {
+      method: 'POST',
+      signal: AbortSignal.timeout(10_000),
+      headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({}),
+    })
+      .then(r => r.body?.cancel())
+      .catch(() => {});
+  }
+
+  return {
+    productId: expectedProductId,
+    status,
+    currentPeriodEnd: new Date(expiryMs).toISOString(),
+    autoRenew: autoRenew && status === 'active',
+    acknowledged: true,
+    obfuscatedExternalAccountId: payload.externalAccountIdentifiers?.obfuscatedExternalAccountId,
+  };
+}
+
+function readStripeSubscriptionPeriodEnd(sub: Stripe.Subscription): string {
+  const itemEnd = (sub.items?.data?.[0] as unknown as { current_period_end?: number } | undefined)?.current_period_end;
+  const topEnd = (sub as unknown as { current_period_end?: number }).current_period_end;
+  const sec = typeof itemEnd === 'number' && itemEnd > 0 ? itemEnd : typeof topEnd === 'number' && topEnd > 0 ? topEnd : null;
+  assert(sec !== null, 502, 'STRIPE_SUBSCRIPTION_INVALID', 'Stripe subscription did not include a billing period end.');
+  return new Date(sec * 1000).toISOString();
 }
 
 export function inactiveMobileSubscription(): MobileSubscriptionState {
@@ -121,8 +290,9 @@ export function handleMobileSubscriptionStripeWebhook(event: Stripe.Event): bool
     const userId = session.metadata?.user_id;
     if (!userId || !one('SELECT id FROM users WHERE id=?', userId)) return true;
     if (session.payment_status === 'paid' || session.status === 'complete') {
-      const subId = typeof session.subscription === 'string' ? session.subscription : session.subscription?.id || session.id;
-      const periodEnd = new Date(Date.now() + 31 * 24 * 60 * 60 * 1000).toISOString();
+      const subObj = typeof session.subscription === 'object' && session.subscription ? (session.subscription as Stripe.Subscription) : null;
+      const subId = typeof session.subscription === 'string' ? session.subscription : subObj?.id || session.id;
+      const periodEnd = subObj ? readStripeSubscriptionPeriodEnd(subObj) : new Date(Date.now() + 31 * 24 * 60 * 60 * 1000).toISOString();
       upsertMobileSubscription({
         userId,
         status: 'active',
@@ -137,14 +307,15 @@ export function handleMobileSubscriptionStripeWebhook(event: Stripe.Event): bool
 
   if (event.type === 'customer.subscription.updated' || event.type === 'customer.subscription.deleted') {
     const sub = event.data.object as Stripe.Subscription;
+    if (!stripeModeMatches(event.livemode)) return true;
+    if (sub.metadata?.site && sub.metadata.site !== stripeSiteOrigin()) return true;
     const row = one<{ user_id: string }>(
       "SELECT user_id FROM mobile_subscriptions WHERE provider='stripe' AND external_id=?",
       sub.id,
     );
     const userId = row?.user_id || sub.metadata?.user_id;
     if (!userId || !one('SELECT id FROM users WHERE id=?', userId)) return false;
-    const periodEndSec = (sub as unknown as { current_period_end?: number }).current_period_end;
-    const periodEnd = typeof periodEndSec === 'number' ? new Date(periodEndSec * 1000).toISOString() : new Date(Date.now() + 31 * 24 * 60 * 60 * 1000).toISOString();
+    const periodEnd = readStripeSubscriptionPeriodEnd(sub);
     const isActive = event.type !== 'customer.subscription.deleted' && ['active', 'trialing'].includes(sub.status);
     upsertMobileSubscription({
       userId,
@@ -159,6 +330,7 @@ export function handleMobileSubscriptionStripeWebhook(event: Stripe.Event): bool
 
   if (event.type === 'invoice.paid') {
     const invoice = event.data.object as Stripe.Invoice;
+    if (!stripeModeMatches(event.livemode)) return true;
     const subId = typeof (invoice as unknown as { subscription?: string | { id: string } }).subscription === 'string'
       ? (invoice as unknown as { subscription: string }).subscription
       : (invoice as unknown as { subscription?: { id?: string } }).subscription?.id;
@@ -168,12 +340,16 @@ export function handleMobileSubscriptionStripeWebhook(event: Stripe.Event): bool
       subId,
     );
     if (!row) return false;
+    const lineEndSec = (invoice.lines?.data?.[0]?.period?.end as number | undefined);
+    const periodEnd = typeof lineEndSec === 'number' && lineEndSec > 0
+      ? new Date(lineEndSec * 1000).toISOString()
+      : new Date(Date.now() + 31 * 24 * 60 * 60 * 1000).toISOString();
     upsertMobileSubscription({
       userId: row.user_id,
       status: 'active',
       provider: 'stripe',
       externalId: subId,
-      currentPeriodEnd: new Date(Date.now() + 32 * 24 * 60 * 60 * 1000).toISOString(),
+      currentPeriodEnd: periodEnd,
       autoRenew: true,
     });
     return true;
@@ -209,14 +385,12 @@ export function registerMobileSubscription(
     });
   });
 
-  app.post('/api/mobile-subscription/google-play/verify', requireAuth, rateLimit('mobile-sub-verify', 30, 60_000), (req, res) => {
+  app.post('/api/mobile-subscription/google-play/verify', requireAuth, rateLimit('mobile-sub-verify', 30, 60_000), async (req, res) => {
     const body = z
       .object({
         productId: z.string().trim().min(1).max(120),
         purchaseToken: z.string().trim().min(12).max(512),
         orderId: z.string().trim().max(120).optional(),
-        expiryTimeMillis: z.number().int().positive().optional(),
-        autoRenewing: z.boolean().optional(),
       })
       .parse(req.body);
     assert(body.productId === MOBILE_SUBSCRIPTION_PRODUCT_ID, 400, 'INVALID_PRODUCT', 'Unsupported subscription product.');
@@ -226,21 +400,76 @@ export function registerMobileSubscription(
     );
     assert(!existingOwner || existingOwner.user_id === req.user!.id, 409, 'PURCHASE_ALREADY_LINKED', 'This Google Play subscription is already linked to another account.');
 
-    const defaultExpiryMs = Date.now() + 31 * 24 * 60 * 60 * 1000;
-    const expiryMs = body.expiryTimeMillis && body.expiryTimeMillis > Date.now() ? body.expiryTimeMillis : defaultExpiryMs;
+    // Always verify server-side with Google Play Developer API; never trust client expiry or status.
+    const verified = await verifyGooglePlaySubscriptionLive(body.purchaseToken, MOBILE_SUBSCRIPTION_PRODUCT_ID);
+    assert(verified.status === 'active', 402, 'SUBSCRIPTION_NOT_ACTIVE', 'This Google Play subscription is no longer active.');
+
     upsertMobileSubscription({
       userId: req.user!.id,
-      status: 'active',
+      status: verified.status,
       provider: 'google_play',
       externalId: body.purchaseToken,
-      currentPeriodEnd: new Date(expiryMs).toISOString(),
-      autoRenew: body.autoRenewing ?? true,
+      currentPeriodEnd: verified.currentPeriodEnd,
+      autoRenew: verified.autoRenew,
     });
     res.json({
       ok: true,
       subscription: mobileSubscriptionState(req.user!.id),
       user: getUser(req.user!.id),
     });
+  });
+
+  // Google Play Real-Time Developer Notifications (Pub/Sub push webhook) to sync renewals, cancellations & revocations.
+  app.post('/api/mobile-subscription/google-play/rtdn', rateLimit('mobile-sub-rtdn', 120, 60_000), async (req, res) => {
+    if (config.googlePlayRtdnToken) {
+      const supplied = Buffer.from(String(req.query.token || ''), 'utf8');
+      const expected = Buffer.from(config.googlePlayRtdnToken, 'utf8');
+      assert(supplied.length === expected.length && crypto.timingSafeEqual(supplied, expected), 403, 'FORBIDDEN', 'Invalid RTDN token.');
+    }
+    const envelope = z
+      .object({
+        message: z.object({ data: z.string().min(4).max(32_768) }),
+      })
+      .parse(req.body);
+    let notification: {
+      packageName?: string;
+      subscriptionNotification?: { subscriptionId?: string; purchaseToken?: string; notificationType?: number };
+    };
+    try {
+      notification = JSON.parse(Buffer.from(envelope.message.data, 'base64').toString('utf8'));
+    } catch {
+      throw new AppError(400, 'INVALID_RTDN', 'Invalid RTDN payload.');
+    }
+    const expectedPkg = config.googlePlayPackageName || 'com.hknovaxrproduction.lingying';
+    if (notification.packageName && notification.packageName !== expectedPkg) {
+      res.json({ ok: true, ignored: true });
+      return;
+    }
+    const subNotif = notification.subscriptionNotification;
+    if (!subNotif?.purchaseToken || (subNotif.subscriptionId && subNotif.subscriptionId !== MOBILE_SUBSCRIPTION_PRODUCT_ID)) {
+      res.json({ ok: true, ignored: true });
+      return;
+    }
+
+    const verified = await verifyGooglePlaySubscriptionLive(subNotif.purchaseToken, MOBILE_SUBSCRIPTION_PRODUCT_ID);
+    const existing = one<{ user_id: string }>(
+      "SELECT user_id FROM mobile_subscriptions WHERE provider='google_play' AND external_id=?",
+      subNotif.purchaseToken,
+    );
+    const candidateUserId = existing?.user_id || (verified.obfuscatedExternalAccountId && one('SELECT id FROM users WHERE id=?', verified.obfuscatedExternalAccountId) ? verified.obfuscatedExternalAccountId : null);
+    if (!candidateUserId) {
+      res.json({ ok: true, ignored: true });
+      return;
+    }
+    upsertMobileSubscription({
+      userId: candidateUserId,
+      status: verified.status,
+      provider: 'google_play',
+      externalId: subNotif.purchaseToken,
+      currentPeriodEnd: verified.currentPeriodEnd,
+      autoRenew: verified.autoRenew,
+    });
+    res.json({ ok: true, status: verified.status, current_period_end: verified.currentPeriodEnd });
   });
 
   app.post('/api/mobile-subscription/checkout', requireAuth, rateLimit('mobile-sub-checkout', 20, 60_000), async (req, res) => {
@@ -276,7 +505,7 @@ export function registerMobileSubscription(
             recurring: { interval: 'month' },
             product_data: {
               name: 'LingYing Mobile Pass (HK$88 / month)',
-              description: 'Watch 20+ admin-selected short drama series freely on mobile. Cancel anytime.',
+              description: 'Watch up to 20 monthly curated short drama series freely inside the LingYing mobile app. Cancel anytime.',
             },
           },
           quantity: 1,
@@ -305,17 +534,26 @@ export function registerMobileSubscription(
   app.post('/api/mobile-subscription/reconcile', requireAuth, rateLimit('mobile-sub-reconcile', 30, 60_000), async (req, res) => {
     const { session_id } = z.object({ session_id: z.string().trim().min(5).max(200) }).parse(req.body);
     assert(stripe && stripeConfigured(), 503, 'PAYMENTS_UNAVAILABLE', 'Stripe is not configured.');
-    const session = await stripe.checkout.sessions.retrieve(session_id);
+    const session = await stripe.checkout.sessions.retrieve(session_id, { expand: ['subscription'] });
+    assert(stripeModeMatches(session.livemode), 403, 'FORBIDDEN', 'Stripe payment mode mismatch.');
+    assert(!session.metadata?.site || session.metadata.site === stripeSiteOrigin(), 403, 'FORBIDDEN', 'Checkout session origin mismatch.');
     assert(session.metadata?.kind === 'mobile_subscription' && session.metadata?.user_id === req.user!.id, 403, 'FORBIDDEN', 'This checkout session does not belong to your account.');
     if (session.payment_status === 'paid' || session.status === 'complete') {
-      const subId = typeof session.subscription === 'string' ? session.subscription : session.subscription?.id || session.id;
+      const subObj = typeof session.subscription === 'object' && session.subscription
+        ? (session.subscription as Stripe.Subscription)
+        : typeof session.subscription === 'string'
+          ? await stripe.subscriptions.retrieve(session.subscription)
+          : null;
+      assert(subObj, 400, 'STRIPE_SUBSCRIPTION_MISSING', 'No active subscription was attached to this checkout session.');
+      const periodEnd = readStripeSubscriptionPeriodEnd(subObj);
+      const isActive = ['active', 'trialing'].includes(subObj.status);
       upsertMobileSubscription({
         userId: req.user!.id,
-        status: 'active',
+        status: isActive ? 'active' : 'canceled',
         provider: 'stripe',
-        externalId: subId,
-        currentPeriodEnd: new Date(Date.now() + 31 * 24 * 60 * 60 * 1000).toISOString(),
-        autoRenew: true,
+        externalId: subObj.id,
+        currentPeriodEnd: periodEnd,
+        autoRenew: isActive && !subObj.cancel_at_period_end,
       });
     }
     res.json({
@@ -388,7 +626,7 @@ export function registerMobileSubscription(
     const exists = one('SELECT id FROM series WHERE id=?', seriesId);
     assert(exists, 404, 'NOT_FOUND', 'Series not found.');
     transaction(() => {
-      run("INSERT OR REPLACE INTO mobile_subscription_meta (key, value) VALUES ('seeded_v1', '1')");
+      run("INSERT OR REPLACE INTO mobile_subscription_meta (key, value) VALUES ('cleared_auto_seed_v1', '1')");
       if (included) {
         run(
           "INSERT INTO mobile_subscription_series (series_id, added_by, created_at) VALUES (?, ?, datetime('now')) ON CONFLICT(series_id) DO NOTHING",
@@ -417,7 +655,7 @@ export function registerMobileSubscription(
     const { series_ids } = z.object({ series_ids: z.array(z.string().min(1).max(120)).max(500) }).parse(req.body);
     const uniqueIds = [...new Set(series_ids)];
     transaction(() => {
-      run("INSERT OR REPLACE INTO mobile_subscription_meta (key, value) VALUES ('seeded_v1', '1')");
+      run("INSERT OR REPLACE INTO mobile_subscription_meta (key, value) VALUES ('cleared_auto_seed_v1', '1')");
       run('DELETE FROM mobile_subscription_series');
       for (const sid of uniqueIds) {
         if (one('SELECT id FROM series WHERE id=?', sid)) {

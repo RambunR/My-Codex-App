@@ -31,7 +31,7 @@ interface PlayBillingPurchase {
 }
 
 interface PlayBillingBridge {
-  purchaseSubscription?: (opts: { productId: string }) => Promise<PlayBillingPurchase>;
+  purchaseSubscription?: (opts: { productId: string; userId?: string }) => Promise<PlayBillingPurchase>;
   queryActiveSubscriptions?: () => Promise<{ purchases: PlayBillingPurchase[] }>;
 }
 
@@ -139,35 +139,30 @@ export function MobilePass() {
     if (busy || active) return;
     setBusy(true);
     try {
-      if (isNativeApp()) {
-        const billing = getPlayBilling();
-        if (!billing?.purchaseSubscription) {
-          throw new Error(copy.playUnavailable);
-        }
-        const purchase = await billing.purchaseSubscription({ productId: MOBILE_SUBSCRIPTION_PRODUCT_ID });
-        const verified = await post<{ ok: boolean; user?: any }>('/api/mobile-subscription/google-play/verify', {
-          productId: purchase.productId || MOBILE_SUBSCRIPTION_PRODUCT_ID,
-          purchaseToken: purchase.purchaseToken,
-          orderId: purchase.orderId,
-          expiryTimeMillis: purchase.expiryTimeMillis,
-          autoRenewing: purchase.autoRenewing ?? true,
-        });
-        if (verified.user) setUser(verified.user);
-        else await refreshUser();
-        refresh();
-        toast(copy.activatedMsg);
-        return;
+      if (!isNativeApp()) {
+        throw new Error(
+          isZhTW
+            ? '手機月費通行證僅限於 LingYingDrama 手機 App 內訂閱與使用。'
+            : isZhCN
+              ? '手机月费通行证仅限于 LingYingDrama 手机 App 内订阅与使用。'
+              : 'LingYing Mobile Pass is exclusive to the LingYingDrama mobile app. Please open the app to subscribe.',
+        );
       }
-
-      const res = await post<{ url?: string; activated?: boolean; alreadyActive?: boolean; user?: any }>('/api/mobile-subscription/checkout');
-      if (res.url) {
-        await openExternalUrl(res.url);
-        return;
+      const billing = getPlayBilling();
+      if (!billing?.purchaseSubscription) {
+        throw new Error(copy.playUnavailable);
       }
-      if (res.user) setUser(res.user);
+      const purchase = await billing.purchaseSubscription({ productId: MOBILE_SUBSCRIPTION_PRODUCT_ID, userId: user.id });
+      const verified = await post<{ ok: boolean; user?: any }>('/api/mobile-subscription/google-play/verify', {
+        productId: purchase.productId || MOBILE_SUBSCRIPTION_PRODUCT_ID,
+        purchaseToken: purchase.purchaseToken,
+        orderId: purchase.orderId,
+      });
+      if (verified.user) setUser(verified.user);
       else await refreshUser();
       refresh();
       toast(copy.activatedMsg);
+      return;
     } catch (caught) {
       const msg = (caught as Error)?.message || copy.playUnavailable;
       if (!/cancel/i.test(msg)) toast(msg, true);
@@ -241,10 +236,20 @@ export function MobilePass() {
         </div>
 
         <div className="mobile-pass-actions">
-          {active ? (
+          {!isNativeApp() ? (
+            <div className="panel mobile-exclusive-empty">
+              <p className="muted">
+                {isZhTW
+                  ? '此 HK$88/月 方案與免費片單僅限於 LingYingDrama 手機 App 內訂閱與免費觀看，網頁版維持單集解鎖。'
+                  : isZhCN
+                    ? '此 HK$88/月 方案与免费片单仅限于 LingYingDrama 手机 App 内订阅与免费观看，网页版维持单集解锁。'
+                    : 'This HK$88/month subscription and its free series lineup are exclusive to the LingYingDrama mobile app. Open the Android/iOS app to subscribe.'}
+              </p>
+            </div>
+          ) : active ? (
             <a href="#mobile-pass-catalog" className="button primary wide">
               <Play size={17} fill="currentColor" />
-              {copy.includedHeading} ({data?.included_count ?? 20})
+              {copy.includedHeading} ({data?.included_count ?? 0})
             </a>
           ) : (
             <Button className="button primary wide" busy={busy} onClick={subscribe}>

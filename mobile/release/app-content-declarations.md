@@ -1,8 +1,8 @@
-# LingYing Drama — Google Play Closed Testing Compliance Pack
+# LingYingDrama — Google Play Closed Testing Compliance Pack
 
 **Package Name:** `com.hknovaxrproduction.lingying`  
-**App Name:** `LingYing Drama`  
-**Version:** `1.1.0` (`versionCode: 1`)  
+**App Name:** `LingYingDrama - Watch Freely` (`靈映` / `灵映`)  
+**Version:** `1.2.3` (`versionCode: 9`)  
 **Developer:** HK NovaXR Production  
 **Website:** `https://lingyingdrama.com`  
 **Support Email:** `contactus@hknovaxrproduction.com`  
@@ -30,7 +30,7 @@
 | Declaration | Answer | Exact Details / Notes |
 |---|---|---|
 | **Privacy policy** | `https://lingyingdrama.com/privacy` | Live HTTPS URL covering account, playback, wallet, comments, and deletion rights. |
-| **App access** | Restricted parts require sign-in (free episodes are public) | Provide a dedicated Google Play reviewer demo account email + password in Play Console **App access** instructions (e.g., an active LingYing test account with sample wallet balance so reviewers can verify login sync, unlocked episodes, comments, and reporting). Free opening episodes can also be tested without login. |
+| **App access** | Restricted parts require sign-in (free episodes are public) | Demo reviewer account configured in Play Console: `playreview@hknovaxrproduction.com` / `reviewer123` (pre-verified, non-admin). Free opening episodes work without login. |
 | **Ads** | `No, my app does not contain ads` | No third-party ad SDKs or ad networks are integrated. |
 | **Content ratings (IARC)** | Category: **Streaming / Entertainment** (General / Teen / 16+) | Email: `contactus@hknovaxrproduction.com`. Declare: Mild dramatic themes/violence or romance as applicable to drama catalog (No graphic sexual content, No real-money gambling); **User interaction / UGC:** `Yes` (episode comments with in-app reporting & admin moderation); **Digital purchases:** `Yes` (one-time episode/season unlocks); **Shares location:** `No`. |
 | **Target audience and content** | Target age groups: `16–17`, `18 and over` | Not designed for children under 13; does not appeal to children. |
@@ -39,7 +39,7 @@
 | **Data safety** | Import `mobile/release/data-safety.csv` (or uploaded via `applications.dataSafety` API) | Collects Name, Email, User IDs, Purchase history, App interactions, User-generated content (comments/reports). Encrypted in transit (HTTPS/TLS). Account/data deletion supported via `https://lingyingdrama.com/account`. Not shared with third-party advertisers. |
 | **Advertising ID** | `No` | App does not use Android `AD_ID`. |
 | **Government apps** | `No` | Private company (HK NovaXR Production). |
-| **Financial features** | `My app doesn't provide any financial features` (digital entertainment content purchases only) | Does not provide banking, loans, crypto, or money transfer services. Note: Verify Google Play Payments Policy compliance for in-app digital unlocks on Android before Production launch (Google Play Billing vs reader/web-synced access). |
+| **Financial features** | `My app doesn't provide any financial features` (digital entertainment content purchases & Google Play Billing subscription `lingying_mobile_monthly_88hkd` at HK$88/month) | Does not provide banking, loans, crypto, or money transfer services. Mobile Pass subscription uses native Google Play Billing Library v8.0.0 (`lingying_mobile_monthly_88hkd`) with server-side `purchases.subscriptionsv2.get` verification and RTDN webhook sync. |
 | **Health** | `My app does not have any health features` | N/A |
 | **AI-generated content / Generative AI** | `Yes` (contains AI-generated & AI-assisted drama media; no open-ended user AI prompt generator inside the viewer app) | Includes in-app reporting on every series and comment (`POST /api/reports`) plus admin moderation dashboard. |
 

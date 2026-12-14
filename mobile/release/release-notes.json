@@ -1,7 +1,7 @@
 {
-  "en-US": "LingYingDrama v1.2.2:\n• New Home section: This Month's Free Mobile-Exclusive Dramas (up to 20 admin-curated series for HK$88/mo subscribers)\n• Native Google Play Billing (v8) & mobile-first layout",
-  "zh-TW": "靈映（LingYingDrama v1.2.2）：\n• 首頁新增「本月手機會員專屬免費短劇」專區（HK$88/月 App 會員專屬免費暢看管理員指派劇集）\n• 原生支援 Google Play 訂閱與手機專屬介面",
-  "zh-CN": "灵映（LingYingDrama v1.2.2）：\n• 首页新增「本月手机会员专属免费短剧」专区（HK$88/月 App 会员专属免费畅看管理员指派剧集）\n• 原生支持 Google Play 订阅与手机专属界面",
-  "ja-JP": "LingYingDrama v1.2.2:\n• ホームに「今月のモバイル会員限定・無料ドラマ」セクションを新設（月額HK$88・アプリ会員限定）\n• Google Play 定期購入（v8）とモバイル最適化UIに対応",
-  "ko-KR": "LingYingDrama v1.2.2:\n• 홈 화면에 '이달의 모바일 구독 전용 무료 드라마' 섹션 신설 (월 HK$88 앱 구독 회원 전용)\n• Google Play 정기결제(v8) 및 모바일 전용 UI 지원"
+  "en-US": "LingYingDrama v1.2.3:\n• Server-verified Google Play Billing (v8) Mobile Pass (HK$88/mo) with strict acknowledgement & renewal sync\n• New Home section: This Month's Free Mobile-Exclusive Dramas curated by admins\n• Native mobile layout, thumbnail loading fix, and email verification for email/password accounts",
+  "zh-TW": "靈映（LingYingDrama v1.2.3）：\n• 全面升級伺服器驗證 Google Play 訂閱（HK$88/月手機通行證），支援即時續訂與取消狀態同步\n• 首頁新增「本月手機會員專屬免費短劇」專區\n• 原生手機介面、海報縮圖載入修正與電郵驗證登入",
+  "zh-CN": "灵映（LingYingDrama v1.2.3）：\n• 全面升级服务器验证 Google Play 订阅（HK$88/月手机通行证），支持实时续订与取消状态同步\n• 首页新增「本月手机会员专属免费短剧」专区\n• 原生手机界面、海报缩略图加载修复与邮箱验证登录",
+  "ja-JP": "LingYingDrama v1.2.3:\n• サーバー検証付き Google Play 定期購入（月額HK$88モバイルパス）と自動更新・解約同期を強化\n• ホームに「今月のモバイル会員限定・無料ドラマ」セクションを新設\n• モバイル専用UI、サムネイル表示修正、メール認証ログインに対応",
+  "ko-KR": "LingYingDrama v1.2.3:\n• 서버 검증 기반 Google Play 정기결제(월 HK$88 모바일 패스) 및 갱신·해지 실시간 동기화 강화\n• 홈 화면 '이달의 모바일 구독 전용 무료 드라마' 섹션 신설\n• 모바일 전용 UI, 썸네일 로딩 수정 및 이메일 인증 로그인 지원"
 }

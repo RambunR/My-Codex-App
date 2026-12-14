@@ -17,8 +17,8 @@
       "brandLabel": "LINGYINGDRAMA",
       "feature": {
         "headline": "Watch Drama Freely",
-        "subheadline": "Free opening episodes, one-time unlocks, and instant sync with lingyingdrama.com.",
-        "pills": ["Free Opening Episodes", "Zero Subscriptions", "21 Languages"],
+        "subheadline": "Free opening episodes, pay-per-episode unlocks, or optional HK$88/mo Mobile Pass.",
+        "pills": ["Free Opening Episodes", "Optional Mobile Pass", "21 Languages"],
         "cardTag": "EP 01 · FREE"
       },
       "screenshots": [
@@ -26,8 +26,8 @@
           "layout": "player",
           "eyebrow": "START FREE",
           "headline": "Binge Vertical Dramas in Minutes",
-          "subheadline": "Watch free opening episodes immediately—no weekly subscription trap.",
-          "chips": ["1–3 Min Episodes", "Free Opening", "No Subscriptions"],
+          "subheadline": "Watch free opening episodes immediately—pay per episode or join Mobile Pass.",
+          "chips": ["1–3 Min Episodes", "Free Opening", "Mobile Pass HK$88/mo"],
           "uiBadge": "EP 01 · FREE",
           "uiTitle": "Crimson Vow",
           "uiMeta": "Romance · Suspense · Vertical HD",
@@ -75,7 +75,7 @@
           "uiMeta": "Connected live to lingyingdrama.com — unlocked episodes follow you everywhere.",
           "highlights": [
             "Sign in once to sync profile, history, and unlocks",
-            "Transparent USD wallet with zero recurring auto-billing",
+            "Flexible USD wallet unlocks plus optional HK$88/mo Mobile Pass",
             "Instant access to seasons unlocked on web or mobile",
             "Secure encrypted sessions with full account deletion control"
           ]
@@ -102,8 +102,8 @@
       "brandLabel": "靈映",
       "feature": {
         "headline": "靈映短劇，自由追劇",
-        "subheadline": "開篇劇集免費試看、透明單次解鎖，帳號與片庫與網頁版即時同步。",
-        "pills": ["開篇免費試看", "零自動續費", "21 種介面語言"],
+        "subheadline": "開篇劇集免費試看，彈性單集解鎖或選購 HK$88/月手機通行證，帳號即時同步。",
+        "pills": ["開篇免費試看", "單集或 HK$88 月費", "21 種介面語言"],
         "cardTag": "第 1 集 · 免費"
       },
       "screenshots": [
@@ -111,8 +111,8 @@
           "layout": "player",
           "eyebrow": "免費試看",
           "headline": "三分鐘一集，高能不斷",
-          "subheadline": "無需登入立即試看開篇劇集，拒絕隱藏自動續費陷阱。",
-          "chips": ["1–3 分鐘一集", "開篇免費", "無月費綁定"],
+          "subheadline": "無需登入立即試看開篇，支援單集解鎖或手機月費通行證。",
+          "chips": ["1–3 分鐘一集", "開篇免費", "手機月費 HK$88"],
           "uiBadge": "第 1 集 · 免費",
           "uiTitle": "緋紅之約",
           "uiMeta": "都市情感 · 懸疑反轉 · 豎屏高畫質",
@@ -160,7 +160,7 @@
           "uiMeta": "與 lingyingdrama.com 即時連動，手機與電腦切換不中斷。",
           "highlights": [
             "同一帳號登入即可同步個人資料與觀看進度",
-            "透明美元錢包按需解鎖，絕無自動扣款訂閱",
+            "支援透明美元錢包單集解鎖或 Google Play 手機月費通行證",
             "網頁端或 App 已解鎖全季立即跨裝置觀看",
             "全程加密傳輸，並提供完整帳號刪除管理"
           ]
@@ -187,8 +187,8 @@
       "brandLabel": "灵映",
       "feature": {
         "headline": "灵映短剧，自由追剧",
-        "subheadline": "开篇剧集免费试看、透明单次解锁，账号与片库与网页版实时同步。",
-        "pills": ["开篇免费试看", "零自动续费", "21 种界面语言"],
+        "subheadline": "开篇剧集免费试看，灵活单集解锁或选购 HK$88/月手机通行证，账号实时同步。",
+        "pills": ["开篇免费试看", "单集或 HK$88 月费", "21 种界面语言"],
         "cardTag": "第 1 集 · 免费"
       },
       "screenshots": [
@@ -196,8 +196,8 @@
           "layout": "player",
           "eyebrow": "免费试看",
           "headline": "三分钟一集，高能不断",
-          "subheadline": "无需登录立即试看开篇剧集，拒绝隐藏自动续费套路。",
-          "chips": ["1–3 分钟一集", "开篇免费", "无自动续费"],
+          "subheadline": "无需登录立即试看开篇，支持单集解锁或手机月费通行证。",
+          "chips": ["1–3 分钟一集", "开篇免费", "手机月费 HK$88"],
           "uiBadge": "第 1 集 · 免费",
           "uiTitle": "绯红之约",
           "uiMeta": "都市情感 · 悬疑反转 · 竖屏高清",
@@ -245,7 +245,7 @@
           "uiMeta": "与 lingyingdrama.com 实时联动，手机与电脑切换不中断。",
           "highlights": [
             "同一账号登录即可同步个人资料与观看进度",
-            "透明美元钱包按需解锁，绝无自动扣费订阅",
+            "支持透明美元钱包单集解锁或 Google Play 手机月费通行证",
             "网页端或 App 已解锁整季立即跨设备观看",
             "全程加密传输，并提供完整账号删除控制"
           ]
@@ -272,8 +272,8 @@
       "brandLabel": "LINGYINGDRAMA",
       "feature": {
         "headline": "縦型ショートドラマを自由に",
-        "subheadline": "序盤エピソード無料・買い切りアンロック。Web版とアカウント・視聴履歴を即時同期。",
-        "pills": ["序盤エピソード無料", "自動更新サブスクなし", "21言語対応"],
+        "subheadline": "序盤エピソード無料。買い切り解放と月額HK$88モバイルパスを選べます。",
+        "pills": ["序盤エピソード無料", "月額HK$88パス対応", "21言語対応"],
         "cardTag": "第1話 · 無料"
       },
       "screenshots": [
@@ -281,8 +281,8 @@
           "layout": "player",
           "eyebrow": "無料で体験",
           "headline": "1話3分の濃密な縦型ドラマ",
-          "subheadline": "ログイン不要で序盤エピソードを無料試聴。サブスク課金なし。",
-          "chips": ["1〜3分エピソード", "序盤無料", "サブスクなし"],
+          "subheadline": "ログイン不要で序盤無料。買い切りとモバイルパスを自由に選択。",
+          "chips": ["1〜3分エピソード", "序盤無料", "月額HK$88パス"],
           "uiBadge": "第1話 · 無料",
           "uiTitle": "紅の誓い",
           "uiMeta": "ロマンス · サスペンス · 縦型HD",
@@ -330,7 +330,7 @@
           "uiMeta": "lingyingdrama.com とリアルタイム連携。どの端末でも続きから視聴可能。",
           "highlights": [
             "1つのアカウントでプロフィールと視聴履歴を同期",
-            "自動更新なしの透明なウォレット残高管理",
+            "買い切りウォレット残高とGoogle Play月額パスを明確に管理",
             "Webで購入したエピソードやシーズンもアプリで即視聴",
             "暗号化通信とアカウント削除リクエストに完全対応"
           ]
@@ -357,8 +357,8 @@
       "brandLabel": "LINGYINGDRAMA",
       "feature": {
         "headline": "모바일에 최적화한 세로형 숏폼 드라마",
-        "subheadline": "초반 에피소드 무료 감상, 정기구독 없는 단건 해제, 웹과 실시간 동기화.",
-        "pills": ["초반 에피소드 무료", "정기구독 없음", "21개 언어 지원"],
+        "subheadline": "초반 에피소드 무료 감상. 단건 해제 또는 월 HK$88 모바일 패스를 선택하세요.",
+        "pills": ["초반 에피소드 무료", "월 HK$88 패스 지원", "21개 언어 지원"],
         "cardTag": "1화 · 무료"
       },
       "screenshots": [
@@ -366,8 +366,8 @@
           "layout": "player",
           "eyebrow": "무료 시작",
           "headline": "3분 만에 빠져드는 세로 드라마",
-          "subheadline": "로그인 없이 초반 에피소드 무료 감상. 자동 결제 구독 걱정 제로.",
-          "chips": ["1~3분 에피소드", "초반 무료", "정기구독 없음"],
+          "subheadline": "로그인 없이 초반 무료 감상. 단건 결제와 모바일 패스 자유 선택.",
+          "chips": ["1~3분 에피소드", "초반 무료", "월 HK$88 패스"],
           "uiBadge": "1화 · 무료",
           "uiTitle": "붉은 서약",
           "uiMeta": "로맨스 · 서스펜스 · 세로 HD",
@@ -415,7 +415,7 @@
           "uiMeta": "lingyingdrama.com과 실시간 연동되어 언제 어디서나 이어서 감상하세요.",
           "highlights": [
             "한 번의 로그인으로 프로필, 시청 기록, 해제 내역 동기화",
-            "자동 갱신 없는 투명한 USD 지갑으로 필요한 만큼만 이용",
+            "투명한 USD 지갑 단건 해제 및 Google Play 월간 패스 지원",
             "웹에서 잠금 해제한 시즌도 모바일 앱에서 즉시 시청",
             "암호화된 보안 연결과 간편한 계정 삭제 요청 지원"
           ]

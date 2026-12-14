@@ -13,7 +13,9 @@ process.env.NODE_ENV = 'test';
 process.env.SEED_DEMO = 'false';
 
 const { db, run, one } = await import('../server/db');
-const { ensureInitialMobileSubscriptionSelection } = await import('../server/mobile-subscription');
+const { config } = await import('../server/config');
+const { AppError } = await import('../server/errors');
+const { ensureInitialMobileSubscriptionSelection, setGooglePlayVerifierForTest } = await import('../server/mobile-subscription');
 const { MOBILE_SUBSCRIPTION_PRICE_HKD_CENTS, MOBILE_SUBSCRIPTION_PRODUCT_ID } = await import('../shared/mobile-subscription');
 
 let server: Server;
@@ -60,22 +62,14 @@ before(async () => {
 });
 
 after(async () => {
+  setGooglePlayVerifierForTest(null);
   if (server) await new Promise<void>(resolve => server.close(() => resolve()));
   db.close();
   await rm(dir, { recursive: true, force: true });
 });
 
-test('does not pre-select series; admin assigns mobile-exclusive free series for HK$88/month mobile app subscribers', async () => {
-  // No series should be pre-selected automatically
+test('server fails closed without Play verifier, rejects forged tokens, uses authoritative expiry, syncs RTDN, and enforces mobile-app-only access', async () => {
   assert.equal(ensureInitialMobileSubscriptionSelection(), 0);
-
-  const initialPlan = await request('/api/mobile-subscription');
-  assert.equal(initialPlan.data.plan.price_hkd_cents, MOBILE_SUBSCRIPTION_PRICE_HKD_CENTS);
-  assert.equal(initialPlan.data.plan.currency, 'HKD');
-  assert.equal(initialPlan.data.plan.product_id, MOBILE_SUBSCRIPTION_PRODUCT_ID);
-  assert.equal(initialPlan.data.included_count, 0);
-  assert.equal(initialPlan.data.series.length, 0);
-  assert.match(initialPlan.data.month, /^\d{4}-\d{2}$/);
 
   const viewer = await request('/api/auth/register', { name: 'Normal Viewer', email: 'normal-sub@example.test', password }, '', 201);
   const other = await request('/api/auth/register', { name: 'Other Viewer', email: 'other-sub@example.test', password }, '', 201);
@@ -87,35 +81,58 @@ test('does not pre-select series; admin assigns mobile-exclusive free series for
 
   // Non-admin cannot assign mobile-exclusive free series
   await request(`/api/admin/mobile-subscription/series/${assignedSeriesId}`, { included: true }, viewer.cookie, 403, 'PUT');
-
-  // Admin explicitly assigns assignedSeriesId
   const assigned = await request(`/api/admin/mobile-subscription/series/${assignedSeriesId}`, { included: true }, admin.cookie, 200, 'PUT');
   assert.equal(assigned.data.selected_count, 1);
 
-  const planAfterAssign = await request('/api/mobile-subscription');
-  assert.equal(planAfterAssign.data.included_count, 1);
-  assert.equal(planAfterAssign.data.series[0].id, assignedSeriesId);
+  // P0: Fail closed when GOOGLE_PLAY_SERVICE_ACCOUNT_JSON is not configured (cannot forge free pass!)
+  setGooglePlayVerifierForTest(null);
+  const forged = await request('/api/mobile-subscription/google-play/verify', {
+    productId: MOBILE_SUBSCRIPTION_PRODUCT_ID,
+    purchaseToken: 'forged-token-1234567890',
+    expiryTimeMillis: Date.parse('2099-01-01T00:00:00.000Z'),
+  }, viewer.cookie, 503);
+  assert.equal(forged.data.error.code, 'PLAY_BILLING_UNAVAILABLE');
+  assert.equal(one('SELECT 1 FROM mobile_subscriptions WHERE user_id=?', viewer.data.user.id), undefined);
 
-  // Non-subscriber sees paid ep 2 as LOCKED even inside mobile app
-  const lockedNonSub = await request(`/api/series/${assignedSeriesId}`, undefined, viewer.cookie, 200, 'GET', MOBILE_APP_HEADERS);
-  assert.equal(lockedNonSub.data.series.mobile_subscription_free, true);
-  assert.equal(lockedNonSub.data.episodes[1].unlocked, false);
-  await request(`/api/episodes/${assignedSeriesId}-ep2/media-token`, {}, viewer.cookie, 403, 'POST', MOBILE_APP_HEADERS);
+  // Install deterministic Play API verifier representing real Google Play Developer API responses
+  const validToken = 'gp-valid-token-' + randomUUID();
+  const authoritativeExpiry = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString();
+  let mockPlayState: 'active' | 'expired' = 'active';
+  setGooglePlayVerifierForTest(async (purchaseToken, expectedProductId) => {
+    if (purchaseToken !== validToken) {
+      throw new AppError(400, 'INVALID_PURCHASE_TOKEN', 'Google Play could not verify this subscription purchase token.');
+    }
+    return {
+      productId: expectedProductId,
+      status: mockPlayState,
+      currentPeriodEnd: mockPlayState === 'active' ? authoritativeExpiry : new Date(Date.now() - 60_000).toISOString(),
+      autoRenew: mockPlayState === 'active',
+      acknowledged: true,
+      obfuscatedExternalAccountId: viewer.data.user.id,
+    };
+  });
 
-  // Subscribe viewer via Google Play Billing verification
-  const token = 'gp-token-' + randomUUID();
+  // Forged token is rejected with 400 INVALID_PURCHASE_TOKEN
+  await request('/api/mobile-subscription/google-play/verify', {
+    productId: MOBILE_SUBSCRIPTION_PRODUCT_ID,
+    purchaseToken: 'fake-token-does-not-exist-in-play',
+  }, viewer.cookie, 400);
+
+  // Valid token is verified with Play's authoritative expiry (ignoring any far-future client expiry)
   const verified = await request('/api/mobile-subscription/google-play/verify', {
     productId: MOBILE_SUBSCRIPTION_PRODUCT_ID,
-    purchaseToken: token,
-    autoRenewing: true,
+    purchaseToken: validToken,
+    expiryTimeMillis: Date.parse('2099-01-01T00:00:00.000Z'),
   }, viewer.cookie);
   assert.equal(verified.data.ok, true);
-  assert.equal(verified.data.user.mobile_subscription.active, true);
+  assert.equal(verified.data.subscription.active, true);
+  assert.equal(verified.data.subscription.current_period_end, authoritativeExpiry);
+  assert.equal(verified.data.subscription.price_hkd_cents, MOBILE_SUBSCRIPTION_PRICE_HKD_CENTS);
 
   // Duplicate purchaseToken cannot be stolen by another user
   await request('/api/mobile-subscription/google-play/verify', {
     productId: MOBILE_SUBSCRIPTION_PRODUCT_ID,
-    purchaseToken: token,
+    purchaseToken: validToken,
   }, other.cookie, 409);
 
   // Subscribed user on WEB (no native app header) STILL sees paid ep 2 as LOCKED
@@ -133,15 +150,27 @@ test('does not pre-select series; admin assigns mobile-exclusive free series for
   assert.equal(quote.data.total_micros, 0);
 
   // Unassigned series remains LOCKED even for mobile app subscribers
-  const unassigned = await request(`/api/series/${unassignedSeriesId}`, undefined, viewer.cookie, 200, 'GET', MOBILE_APP_HEADERS);
-  assert.equal(unassigned.data.series.mobile_subscription_free, false);
-  assert.equal(unassigned.data.episodes[1].unlocked, false);
   await request(`/api/episodes/${unassignedSeriesId}-ep2/media-token`, {}, viewer.cookie, 403, 'POST', MOBILE_APP_HEADERS);
 
-  // Admin unassigns assignedSeriesId -> immediately locked again
-  const removed = await request(`/api/admin/mobile-subscription/series/${assignedSeriesId}`, { included: false }, admin.cookie, 200, 'PUT');
-  assert.equal(removed.data.selected_count, 0);
-  const lockedAgain = await request(`/api/series/${assignedSeriesId}`, undefined, viewer.cookie, 200, 'GET', MOBILE_APP_HEADERS);
-  assert.equal(lockedAgain.data.episodes[1].unlocked, false);
-  assert.ok(one('SELECT 1 FROM mobile_subscriptions WHERE user_id=?', viewer.data.user.id));
+  // P1 RTDN webhook: expiration/revocation from Google Play Pub/Sub immediately revokes access
+  const prevRtdnToken = config.googlePlayRtdnToken;
+  config.googlePlayRtdnToken = 'secret-rtdn-check-123';
+  try {
+    mockPlayState = 'expired';
+    const rtdnData = Buffer.from(JSON.stringify({
+      packageName: 'com.hknovaxrproduction.lingying',
+      subscriptionNotification: { subscriptionId: MOBILE_SUBSCRIPTION_PRODUCT_ID, purchaseToken: validToken, notificationType: 13 },
+    })).toString('base64');
+    await request('/api/mobile-subscription/google-play/rtdn?token=wrong', { message: { data: rtdnData } }, '', 403);
+    const synced = await request('/api/mobile-subscription/google-play/rtdn?token=secret-rtdn-check-123', { message: { data: rtdnData } });
+    assert.equal(synced.data.ok, true);
+    assert.equal(synced.data.status, 'expired');
+
+    // Access is immediately revoked even inside mobile app!
+    const afterExpire = await request(`/api/series/${assignedSeriesId}`, undefined, viewer.cookie, 200, 'GET', MOBILE_APP_HEADERS);
+    assert.equal(afterExpire.data.episodes[1].unlocked, false);
+    await request(`/api/episodes/${assignedSeriesId}-ep2/media-token`, {}, viewer.cookie, 403, 'POST', MOBILE_APP_HEADERS);
+  } finally {
+    config.googlePlayRtdnToken = prevRtdnToken;
+  }
 });

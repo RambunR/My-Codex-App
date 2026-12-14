@@ -1,6 +1,6 @@
 import type {Env} from './runtime';
 import {selectStripeSettings} from '../shared/stripe-settings';
-export const config={wechatAppId:'',wechatAppSecret:'',wechatPayEnabled:false,testPayoutsEnabled:false,testPayoutAccount:'',testConnectWebhook:'',port:8080,production:true,sandbox:false,stripeTestMode:false,payoutsEnabled:false,stripeAutoConfigureWebhook:false,passPromotionEnabled:false,fundingRewardsEnabled:true,publicUrl:'',stripeSiteOrigin:'',platformOwnerUserId:'',platformAdminEmailHash:'',platformAdditionalAdminEmailHash:'',officialCreatorName:'LingYing Official',appUrl:'https://aidramio.example',dataDir:'/tmp',payments:'disabled',usdToHkd:7.8,...selectStripeSettings({},false),driveImportCredentials:'',googleClientId:'',googleClientSecret:'',appleClientId:'',appleTeamId:'',appleKeyId:'',applePrivateKey:'',resendApiKey:'',mailFrom:'',mailProvider:'auto',cloudflareEmailAccountId:'',cloudflareEmailApiToken:'',cloudflareEmailBinding:undefined as Env['ACCOUNT_EMAIL'],requireEmailVerificationForLogin:false,preverifiedUserIds:[] as string[],seed:false,ffmpeg:'',ffprobe:'',runtime:'cloudflare',videoFormats:['mp4','mov','m4v']};
+export const config={wechatAppId:'',wechatAppSecret:'',wechatPayEnabled:false,testPayoutsEnabled:false,testPayoutAccount:'',testConnectWebhook:'',port:8080,production:true,sandbox:false,stripeTestMode:false,payoutsEnabled:false,stripeAutoConfigureWebhook:false,passPromotionEnabled:false,fundingRewardsEnabled:true,publicUrl:'',stripeSiteOrigin:'',platformOwnerUserId:'',platformAdminEmailHash:'',platformAdditionalAdminEmailHash:'',officialCreatorName:'LingYing Official',appUrl:'https://aidramio.example',dataDir:'/tmp',payments:'disabled',usdToHkd:7.8,...selectStripeSettings({},false),driveImportCredentials:'',googleClientId:'',googleClientSecret:'',appleClientId:'',appleTeamId:'',appleKeyId:'',applePrivateKey:'',resendApiKey:'',mailFrom:'',mailProvider:'auto',cloudflareEmailAccountId:'',cloudflareEmailApiToken:'',cloudflareEmailBinding:undefined as Env['ACCOUNT_EMAIL'],googlePlayServiceAccountJson:'',googlePlayPackageName:'com.hknovaxrproduction.lingying',googlePlayRtdnToken:'',requireEmailVerificationForLogin:false,preverifiedUserIds:[] as string[],seed:false,ffmpeg:'',ffprobe:'',runtime:'cloudflare',videoFormats:['mp4','mov','m4v']};
 export function configure(env:Env){
   config.testPayoutsEnabled=env.STRIPE_TEST_PAYOUTS_ENABLED==='true';
   config.testPayoutAccount=env.STRIPE_TEST_PAYOUT_ACCOUNT_ID||'';
@@ -24,6 +24,9 @@ export function configure(env:Env){
   config.resendApiKey=env.RESEND_API_KEY||'';config.mailFrom=env.MAIL_FROM||'';
   config.mailProvider=env.EMAIL_PROVIDER||'auto';config.cloudflareEmailAccountId=env.CF_EMAIL_ACCOUNT_ID||'';config.cloudflareEmailApiToken=env.CF_EMAIL_API_TOKEN||'';
   config.cloudflareEmailBinding=env.ACCOUNT_EMAIL;
+  config.googlePlayServiceAccountJson=env.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON||'';
+  config.googlePlayPackageName=env.GOOGLE_PLAY_PACKAGE_NAME||'com.hknovaxrproduction.lingying';
+  config.googlePlayRtdnToken=env.GOOGLE_PLAY_RTDN_TOKEN||'';
   config.requireEmailVerificationForLogin=env.REQUIRE_EMAIL_VERIFICATION_FOR_LOGIN==='true';
   config.preverifiedUserIds=(env.EMAIL_VERIFICATION_PREVERIFIED_USER_IDS||'').split(',').map(v=>v.trim()).filter(Boolean);
   config.wechatPayEnabled=env.STRIPE_WECHAT_PAY_ENABLED==='true';
