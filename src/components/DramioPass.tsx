@@ -4,6 +4,7 @@ import {ArrowUpRight,Check,Clapperboard,Play,ShieldCheck,Sparkles,Ticket,Upload}
 import {useI18n,type Key} from '../i18n';
 import {useApp} from '../context';
 import {usePassPrice} from '../usePassPrice';
+import {isIOSApp} from '../native';
 import '../pass.css';
 import '../account-access.css';
 import '../pass-promotion.css';
@@ -26,6 +27,7 @@ export function DramioPassCard(){
   const administrator=user.role==='admin';
   const adminAccess=administrator?<AdminUploadAccess canUpload={!user.payment_review&&config.uploadsEnabled!==false} held={!!user.payment_review}/>:null;
   if(administrator&&!active)return adminAccess;
+  if(isIOSApp()&&!active)return null;
   const test=active&&(pass?.test??!!config.paymentsTestMode);
   let purchaseDate='';
   if(active&&pass?.purchased_at){

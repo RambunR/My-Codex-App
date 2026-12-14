@@ -1,0 +1,112 @@
+{
+  "bundleId": "com.hknovaxrproduction.lingying",
+  "version": "1.2.3",
+  "buildNumber": "9",
+  "primaryLocale": "en-US",
+  "supportUrl": "https://lingyingdrama.com",
+  "marketingUrl": "https://lingyingdrama.com",
+  "privacyPolicyUrl": "https://lingyingdrama.com/privacy",
+  "termsOfUseUrl": "https://lingyingdrama.com/terms",
+  "reviewContact": {
+    "email": "contactus@hknovaxrproduction.com",
+    "demoAccountEmail": "playreview@hknovaxrproduction.com",
+    "demoAccountPassword": "reviewer123",
+    "notes": "Free opening episodes can be watched immediately without signing in. To test account sync, library/history, and the Mobile Pass (HK$88/month auto-renewable subscription, product ID: lingying_mobile_monthly_88hkd), sign in with the pre-verified reviewer account (playreview@hknovaxrproduction.com / reviewer123). All digital subscription purchases on iOS use Apple StoreKit 2 In-App Purchase; no external checkout links are presented inside the iOS app."
+  },
+  "subscriptionGroup": {
+    "referenceName": "LingYing Mobile Pass",
+    "localizations": {
+      "en-US": {
+        "name": "LingYing Mobile Pass",
+        "customAppName": "LingYingDrama"
+      },
+      "zh-Hant": {
+        "name": "靈映手機會員",
+        "customAppName": "靈映"
+      },
+      "zh-Hans": {
+        "name": "灵映手机会员",
+        "customAppName": "灵映"
+      },
+      "ja": {
+        "name": "LingYing モバイルパス",
+        "customAppName": "LingYingDrama"
+      },
+      "ko": {
+        "name": "LingYing 모바일 패스",
+        "customAppName": "LingYingDrama"
+      }
+    }
+  },
+  "subscription": {
+    "productId": "lingying_mobile_monthly_88hkd",
+    "referenceName": "Mobile Pass Monthly (HK$88)",
+    "subscriptionPeriod": "ONE_MONTH",
+    "priceHkd": 88,
+    "reviewNote": "Auto-renewable monthly subscription (HK$88/month) unlocking unlimited viewing of up to 20 admin-curated mobile-exclusive drama series each month inside the iOS app. Tap the Mobile Pass banner on Discover or visit Account -> Mobile Pass to subscribe or restore purchases.",
+    "localizations": {
+      "en-US": {
+        "name": "Mobile Pass (Monthly)",
+        "description": "Up to 20 curated mobile-exclusive dramas/month."
+      },
+      "zh-Hant": {
+        "name": "手機會員（月費）",
+        "description": "每月暢看多達 20 部精選會員專屬短劇。"
+      },
+      "zh-Hans": {
+        "name": "手机会员（月费）",
+        "description": "每月畅看多达 20 部精选会员专属短剧。"
+      },
+      "ja": {
+        "name": "モバイルパス（月額）",
+        "description": "毎月最大20作品の会員限定ドラマが見放題。"
+      },
+      "ko": {
+        "name": "모바일 패스 (월간)",
+        "description": "매월 최대 20편의 모바일 전용 드라마 감상."
+      }
+    }
+  },
+  "locales": {
+    "en-US": {
+      "name": "LingYingDrama",
+      "subtitle": "Vertical Short Dramas & Pass",
+      "promotionalText": "Stream vertical short dramas in 1–3 minute episodes. Start free, or unlock up to 20 curated mobile-exclusive series monthly with Mobile Pass (HK$88/mo).",
+      "keywords": "short drama,vertical drama,reels,mini series,chinese drama,anime,AI drama,binge,streaming,episodes",
+      "releaseNotes": "LingYingDrama v1.2.3 for iOS:\n• New Home section: This Month's Free Mobile-Exclusive Dramas (up to 20 curated series for Mobile Pass subscribers)\n• Native Apple In-App Purchase support (StoreKit 2) for Mobile Pass (HK$88/month) with Restore Purchases\n• Mobile-first navigation, swipeable genre filters, and smooth vertical fullscreen playback",
+      "description": "LingYingDrama (靈映 / 灵映) brings you vertical short dramas built for mobile—combining live-action, animated, and AI-crafted original series in crisp 1-to-3 minute episodes.\n\nStart watching free opening episodes right away with zero login friction. Want even more every month? Subscribe to the optional Mobile Pass (HK$88/month) via Apple In-App Purchase to unlock up to 20 curated mobile-exclusive series freely each month.\n\nKEY FEATURES\n• Free Opening Episodes: Sample every series immediately with free opening episodes and instant vertical HD playback.\n• Mobile Pass (HK$88 / Month): Optional monthly pass unlocking this month's curated lineup of up to 20 mobile-exclusive drama series—rotates monthly inside the app.\n• Mobile-First Cinema Player: Vertical fullscreen playback with auto-resume, 0.75×–2× speed controls, and seamless Up Next episode progression.\n• Real-Time Account Sync: Sign in with your LingYingDrama account to keep your profile, watch history, and unlocked library synced across devices.\n• 21 Interface Languages: Switch effortlessly between English, Traditional Chinese, Simplified Chinese, Japanese, Korean, and 16 additional languages.\n• Community & Safety Controls: Join episode discussions with viewer comments and built-in series and comment reporting.\n\nSUBSCRIPTION INFORMATION (MOBILE PASS)\n• Plan: Mobile Pass (Monthly) — HK$88/month (or local App Store equivalent).\n• Payment will be charged to your Apple Account at confirmation of purchase.\n• Subscription automatically renews unless canceled at least 24 hours before the end of the current billing period.\n• Your account will be charged for renewal within 24 hours prior to the end of the current period.\n• You can manage or cancel your subscription anytime in your Apple Account Settings after purchase, or restore an active subscription inside the app.\n\nTerms of Use: https://lingyingdrama.com/terms\nPrivacy Policy: https://lingyingdrama.com/privacy\nSupport: contactus@hknovaxrproduction.com"
+    },
+    "zh-Hant": {
+      "name": "靈映 - 豎屏原創短劇",
+      "subtitle": "免費試看・每月專屬手機會員",
+      "promotionalText": "1至3分鐘高能豎屏短劇！開篇免費試看，另可訂閱「手機會員（HK$88/月）」暢看本月多達 20 部精選會員專屬短劇。",
+      "keywords": "靈映,短劇,豎屏短劇,微短劇,追劇,原創劇集,AI短劇,動畫短劇,免費看劇,戲劇",
+      "releaseNotes": "靈映（LingYingDrama）v1.2.3 iOS 版：\n• 首頁新增「本月手機會員專屬免費短劇」專區，每月精選多達 20 部劇集免費暢看\n• 原生支援 Apple App 內購買（StoreKit 2）訂閱「手機會員（HK$88/月）」與恢復購買\n• 手機專屬底部導覽、滑動分類篩選與流暢豎屏全螢幕播放體驗",
+      "description": "「靈映（LingYingDrama）」是專為手機打造的豎屏原創短劇平台，匯聚真人實拍、動畫與 AI 創作劇集，每集 1 至 3 分鐘，節奏緊湊、高潮迭起。\n\n無需登入即可立即免費試看各部劇集的開篇內容；您亦可透過 Apple App 內購買選擇訂閱「手機會員（HK$88/月）」，每月免費暢看多達 20 部精選會員專屬短劇。\n\n核心功能\n• 免費試看開篇：多部精選豎屏短劇前幾集免費觀看，點開即播。\n• 手機會員（HK$88 / 月）：選配月費方案，每月於 App 內暢看多達 20 部精選會員專屬短劇。\n• 影院級豎屏播放器：支援斷點續播、0.75×–2× 倍速調節、全螢幕觀看與自動連播下一集。\n• 跨裝置帳號同步：登入靈映帳號，個人資料、觀看紀錄與已解鎖片庫即時雲端同步。\n• 21 種介面語言：原生支援繁體中文、簡體中文、英文、日文、韓文等 21 種介面語言。\n• 互動評論與檢舉機制：發表劇集留言並內建檢舉工具，守護友善觀劇社群。\n\n自動續期訂閱說明（手機會員）\n• 方案名稱：手機會員（月費）— 每月 HK$88（或當地 App Store 等值價格）。\n• 確認購買後，費用將從您的 Apple 帳號扣款。\n• 除非在當前計費週期結束前至少 24 小時取消，否則訂閱將自動續期。\n• 續期費用將於當期結束前 24 小時內從您的帳號扣除。\n• 您可隨時於購買後前往 Apple 帳號設定管理或取消訂閱，亦可於 App 內使用「恢復購買」。\n\n使用條款：https://lingyingdrama.com/terms\n隱私權政策：https://lingyingdrama.com/privacy\n客服信箱：contactus@hknovaxrproduction.com"
+    },
+    "zh-Hans": {
+      "name": "灵映 - 竖屏原创短剧",
+      "subtitle": "开篇免费・每月专属手机会员",
+      "promotionalText": "1至3分钟高能竖屏短剧！开篇免费试看，另可订阅「手机会员（HK$88/月）」畅看本月多达 20 部精选会员专属短剧。",
+      "keywords": "灵映,短剧,竖屏短剧,微短剧,追剧,原创剧集,AI短剧,动画短剧,免费看剧,剧场",
+      "releaseNotes": "灵映（LingYingDrama）v1.2.3 iOS 版：\n• 首页新增「本月手机会员专属免费短剧」专区，每月精选多达 20 部剧集免费畅看\n• 原生支持 Apple App 内购买（StoreKit 2）订阅「手机会员（HK$88/月）」与恢复购买\n• 手机专属底部导航、滑动分类筛选与流畅竖屏全屏播放体验",
+      "description": "「灵映（LingYingDrama）」是专为手机打造的竖屏原创短剧平台，汇聚真人实拍、动画与 AI 创作剧集，每集 1 至 3 分钟，节奏紧凑、高能不断。\n\n无需登录即可立即免费试看热门剧集的开篇内容；您也可通过 Apple App 内购买选择订阅「手机会员（HK$88/月）」，每月免费畅看多达 20 部精选会员专属短剧。\n\n核心功能\n• 免费试看开篇：精选竖屏短剧开篇剧集免费畅看，打开即播。\n• 手机会员（HK$88 / 月）：可选月费方案，每月在 App 内畅看多达 20 部精选会员专属短剧。\n• 影院级竖屏播放器：支持断点续播、0.75×–2× 倍速调节、全屏观看及自动连播下一集。\n• 跨设备账号同步：登录灵映账号，个人资料、观看记录与已解锁片库实时云端同步。\n• 21 种界面语言：完整支持简体中文、繁体中文、英文、日文、韩文等 21 种界面语言。\n• 评论互动与内容举报：参与剧集评论交流，内置剧集与评论举报机制，共建健康观剧社区。\n\n自动续期订阅说明（手机会员）\n• 方案名称：手机会员（月费）— 每月 HK$88（或当地 App Store 等值价格）。\n• 确认购买后，费用将从您的 Apple 账户扣除。\n• 除非在当前计费周期结束前至少 24 小时取消，否则订阅将自动续期。\n• 续期费用将在本期结束前 24 小时内从您的账户扣除。\n• 您可随时在购买后前往 Apple 账户设置管理或取消订阅，也可在 App 内使用「恢复购买」。\n\n使用条款：https://lingyingdrama.com/terms\n隐私政策：https://lingyingdrama.com/privacy\n客服邮箱：contactus@hknovaxrproduction.com"
+    },
+    "ja": {
+      "name": "LingYingDrama",
+      "subtitle": "縦型ショートドラマ・月額パス対応",
+      "promotionalText": "1話1〜3分の縦型ショートドラマを気軽に視聴。序盤無料に加え、月額HK$88のモバイルパスで毎月最大20作品の限定ドラマが見放題。",
+      "keywords": "ショートドラマ,縦型ドラマ,短編ドラマ,ミニドラマ,中国ドラマ,アニメ,AIドラマ,動画配信,見放題",
+      "releaseNotes": "LingYingDrama v1.2.3 (iOS):\n• ホームに「今月のモバイル会員限定・無料ドラマ」セクションを新設（毎月最大20作品）\n• Apple アプリ内課金（StoreKit 2）によるモバイルパス（月額HK$88）および購入の復元に対応\n• モバイル最適化ナビゲーションと快適な縦型フルスクリーン再生",
+      "description": "LingYingDrama（リンイン・ドラマ／靈映）は、スマホ視聴に最適化された縦型ショートドラマアプリです。実写、アニメーション、AI制作によるオリジナル作品を1話1〜3分のテンポよいエピソードでお届けします。\n\nログイン不要で各作品の序盤エピソードを無料体験可能。さらに Apple アプリ内課金で「モバイルパス（月額HK$88）」に登録すると、毎月厳選された最大20作品のモバイル限定ドラマをアプリ内で自由に楽しめます。\n\n主な特徴\n• 序盤エピソードを無料視聴：アプリを開いてすぐに話題の縦型ドラマを試聴できます。\n• モバイルパス（月額HK$88）：毎月更新される最大20作品の会員限定ドラマを見放題。\n• 快適な縦型プレイヤー：レジューム再生、0.75×〜2×の再生速度変更、フルスクリーン表示、次のエピソード自動案内に対応。\n• アカウント同期：LingYingDrama アカウントでログインすれば、視聴履歴やライブラリを複数デバイスで同期。\n• 21言語インターフェース：日本語、英語、繁体字・簡体字中国語、韓国語など21言語をスムーズに切替可能。\n• コミュニティ＆通報機能：エピソードコメントや作品・コメントの通報機能を搭載。\n\n自動更新サブスクリプションについて（モバイルパス）\n• プラン：モバイルパス（月額）— HK$88/月（またはApp Storeの現地通貨相当額）。\n• お支払いは購入確認時に Apple Account へ請求されます。\n• 現在の契約期間終了の24時間前までに解約しない限り、サブスクリプションは自動更新されます。\n• 更新料金は契約期間終了前の24時間以内に請求されます。\n• 購入後は Apple Account の設定からいつでも管理・解約でき、アプリ内から購入の復元も行えます。\n\n利用規約：https://lingyingdrama.com/terms\nプライバシーポリシー：https://lingyingdrama.com/privacy\nサポート：contactus@hknovaxrproduction.com"
+    },
+    "ko": {
+      "name": "LingYingDrama",
+      "subtitle": "세로형 숏폼 드라마 & 모바일 패스",
+      "promotionalText": "1~3분 몰입형 세로 숏폼 드라마! 초반 무료 감상은 물론, 월 HK$88 모바일 패스로 매월 엄선된 최대 20편의 전용 드라마를 자유롭게 감상하세요.",
+      "keywords": "숏폼드라마,세로드라마,짧은드라마,미니시리즈,중국드라마,애니메이션,AI드라마,드라마스트리밍,다시보기",
+      "releaseNotes": "LingYingDrama v1.2.3 (iOS):\n• 홈 화면 '이달의 모바일 구독 전용 무료 드라마' 섹션 신설 (매월 엄선된 최대 20편)\n• Apple 인앱 결제(StoreKit 2) 기반 모바일 패스(월 HK$88) 구독 및 구매 복원 지원\n• 모바일 전용 하단 탭, 스와이프 장르 필터 및 부드러운 세로 전체 화면 재생",
+      "description": "LingYingDrama(링잉 드라마 / 靈映)는 모바일 감상에 최적화된 세로형 숏폼 드라마 앱입니다. 실사, 애니메이션, AI 제작 오리지널 시리즈를 1~3분 분량의 몰입감 높은 에피소드로 만나보세요.\n\n로그인 없이도 모든 시리즈의 초반 에피소드를 무료로 바로 감상할 수 있습니다. 더 많은 작품을 즐기고 싶다면 Apple 인앱 결제로 선택형 '모바일 패스(월 HK$88)'를 구독하여 매월 엄선된 최대 20편의 모바일 전용 드라마를 자유롭게 감상하세요.\n\n주요 기능\n• 초반 에피소드 무료 시청: 부담 없이 인기 세로형 드라마의 첫 이야기를 바로 재생해 보세요.\n• 모바일 패스 (월 HK$88): 매월 갱신되는 최대 20편의 모바일 전용 드라마를 자유롭게 감상.\n• 모바일 시네마 플레이어: 이어보기, 0.75×~2× 배속 조절, 전체 화면 재생, 다음 화 자동 안내 지원.\n• 실시간 계정 동기화: LingYingDrama 계정으로 로그인하면 시청 기록과 보관함이 기기 간 자동 동기화됩니다.\n• 21개 언어 인터페이스: 한국어, 영어, 번체/간체 중국어, 일본어 등 21개 언어를 간편하게 전환할 수 있습니다.\n• 커뮤니티 및 신고 기능: 에피소드 댓글 소통 및 앱 내 작품·댓글 신고 기능을 제공합니다.\n\n자동 갱신 구독 안내 (모바일 패스)\n• 상품명: 모바일 패스 (월간) — 월 HK$88 (또는 현지 App Store 해당 금액).\n• 결제는 구매 확인 시 Apple 계정으로 청구됩니다.\n• 현재 구독 기간 종료 최소 24시간 전에 취소하지 않으면 구독이 자동으로 갱신됩니다.\n• 갱신 요금은 현재 기간 종료 24시간 이내에 계정으로 청구됩니다.\n• 구매 후 Apple 계정 설정에서 언제든지 구독을 관리하거나 취소할 수 있으며, 앱 내에서 구매 복원도 지원합니다.\n\n이용약관: https://lingyingdrama.com/terms\n개인정보처리방침: https://lingyingdrama.com/privacy\n고객지원: contactus@hknovaxrproduction.com"
+    }
+  }
+}

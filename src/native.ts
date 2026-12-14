@@ -2,9 +2,23 @@ const NATIVE_TOKEN_KEY = 'lingying-native-session';
 
 interface CapacitorGlobal {
   isNativePlatform?: () => boolean;
+  getPlatform?: () => string;
   Plugins?: {
     Browser?: { open?: (opts: { url: string }) => Promise<void> };
   };
+}
+
+export function getNativePlatform(): 'ios' | 'android' | 'web' {
+  if (typeof window === 'undefined') return 'web';
+  const cap = (window as unknown as { Capacitor?: CapacitorGlobal }).Capacitor;
+  const platform = cap?.getPlatform?.();
+  if (platform === 'ios' || platform === 'android') return platform;
+  if (window.location.protocol === 'capacitor:') return 'ios';
+  return 'web';
+}
+
+export function isIOSApp(): boolean {
+  return getNativePlatform() === 'ios';
 }
 
 export function isNativeApp(): boolean {

@@ -1,5 +1,6 @@
-import crypto from 'node:crypto';
+import crypto, { X509Certificate } from 'node:crypto';
 import type express from 'express';
+import { compactVerify, decodeProtectedHeader, importX509 } from 'jose';
 import type Stripe from 'stripe';
 import { z } from 'zod';
 import { all, one, run, transaction } from './db.js';
@@ -10,6 +11,7 @@ import { publicAppUrl, stripeSiteOrigin } from './origins.js';
 import { publicSeriesAllowedSql } from './moderation.js';
 import { stripe, stripeConfigured, stripeModeMatches } from './finance.js';
 import {
+  MOBILE_APP_BUNDLE_ID,
   MOBILE_SUBSCRIPTION_CURRENCY,
   MOBILE_SUBSCRIPTION_MIN_SERIES,
   MOBILE_SUBSCRIPTION_PRICE_HKD_CENTS,
@@ -20,12 +22,139 @@ import {
 interface MobileSubRow {
   user_id: string;
   status: 'inactive' | 'active' | 'canceled' | 'expired';
-  provider: 'google_play' | 'stripe' | 'admin';
+  provider: 'google_play' | 'apple' | 'stripe' | 'admin';
   product_id: string;
   external_id: string | null;
   price_hkd_cents: number;
   current_period_end: string | null;
   auto_renew: number;
+  updated_at?: string;
+}
+
+interface AppleSubRow {
+  user_id: string;
+  status: 'inactive' | 'active' | 'canceled' | 'expired';
+  product_id: string;
+  original_transaction_id: string;
+  latest_transaction_id: string;
+  environment: string;
+  price_hkd_cents: number;
+  current_period_end: string | null;
+  auto_renew: number;
+  updated_at?: string;
+}
+
+function toPemCert(base64Der: string): string {
+  const clean = base64Der.replace(/\s+/g, '');
+  const lines = clean.match(/.{1,64}/g) || [];
+  return `-----BEGIN CERTIFICATE-----\n${lines.join('\n')}\n-----END CERTIFICATE-----`;
+}
+
+async function verifyAppleSignedTransaction(jws: string, requireAppleRoot: boolean): Promise<{
+  transactionId: string;
+  originalTransactionId: string;
+  productId: string;
+  bundleId: string;
+  expiresDate?: number;
+  revocationDate?: number;
+  environment: string;
+}> {
+  let header: ReturnType<typeof decodeProtectedHeader>;
+  try {
+    header = decodeProtectedHeader(jws);
+  } catch {
+    throw new AppError(400, 'INVALID_APPLE_TRANSACTION', 'Invalid Apple signed transaction header.');
+  }
+  assert(header.alg === 'ES256', 400, 'INVALID_APPLE_TRANSACTION', 'Unsupported Apple transaction signing algorithm.');
+  const x5c = header.x5c;
+  assert(
+    Array.isArray(x5c) && x5c.length >= 2 && x5c.length <= 5 && x5c.every(c => typeof c === 'string' && c.length > 0 && c.length < 8192),
+    400,
+    'INVALID_APPLE_TRANSACTION',
+    'Apple certificate chain is missing or invalid.',
+  );
+
+  const pems = x5c.map(toPemCert);
+  let certs: X509Certificate[];
+  try {
+    certs = pems.map(pem => new X509Certificate(pem));
+  } catch {
+    throw new AppError(400, 'INVALID_APPLE_TRANSACTION', 'Apple certificate chain could not be parsed.');
+  }
+  const now = Date.now();
+  for (let i = 0; i < certs.length; i++) {
+    const validFrom = Date.parse(certs[i].validFrom);
+    const validTo = Date.parse(certs[i].validTo);
+    assert(Number.isFinite(validFrom) && Number.isFinite(validTo) && now >= validFrom && now <= validTo, 400, 'INVALID_APPLE_TRANSACTION', 'Apple signing certificate is outside its validity window.');
+    if (i + 1 < certs.length) {
+      assert(certs[i].verify(certs[i + 1].publicKey), 400, 'INVALID_APPLE_TRANSACTION', 'Apple certificate chain verification failed.');
+    }
+  }
+  const root = certs[certs.length - 1];
+  assert(root.verify(root.publicKey), 400, 'INVALID_APPLE_TRANSACTION', 'Apple root certificate is not self-signed.');
+  if (requireAppleRoot) {
+    assert(
+      root.subject.includes('Apple Root CA') && root.issuer.includes('Apple Root CA') && root.subject.includes('Apple Inc.'),
+      400,
+      'INVALID_APPLE_TRANSACTION',
+      'Transaction is not anchored to Apple Root CA.',
+    );
+  }
+
+  let payloadBytes: Uint8Array;
+  try {
+    const leafKey = await importX509(pems[0], 'ES256');
+    const verified = await compactVerify(jws, leafKey, { algorithms: ['ES256'] });
+    payloadBytes = verified.payload;
+  } catch {
+    throw new AppError(400, 'INVALID_APPLE_TRANSACTION', 'Apple transaction signature verification failed.');
+  }
+
+  let payload: Record<string, unknown>;
+  try {
+    payload = JSON.parse(Buffer.from(payloadBytes).toString('utf8')) as Record<string, unknown>;
+  } catch {
+    throw new AppError(400, 'INVALID_APPLE_TRANSACTION', 'Apple transaction payload is invalid JSON.');
+  }
+
+  const transactionId = typeof payload.transactionId === 'string' || typeof payload.transactionId === 'number' ? String(payload.transactionId) : '';
+  const originalTransactionId = typeof payload.originalTransactionId === 'string' || typeof payload.originalTransactionId === 'number' ? String(payload.originalTransactionId) : '';
+  const productId = typeof payload.productId === 'string' ? payload.productId : '';
+  const bundleId = typeof payload.bundleId === 'string' ? payload.bundleId : '';
+  const environment = typeof payload.environment === 'string' ? payload.environment : 'Production';
+  const expiresDate = typeof payload.expiresDate === 'number' && Number.isFinite(payload.expiresDate) ? payload.expiresDate : undefined;
+  const revocationDate = typeof payload.revocationDate === 'number' && Number.isFinite(payload.revocationDate) ? payload.revocationDate : undefined;
+
+  assert(transactionId && originalTransactionId, 400, 'INVALID_APPLE_TRANSACTION', 'Apple transaction identifiers are missing.');
+  assert(bundleId === MOBILE_APP_BUNDLE_ID, 400, 'INVALID_BUNDLE', 'Transaction does not match this app.');
+  assert(productId === MOBILE_SUBSCRIPTION_PRODUCT_ID, 400, 'INVALID_PRODUCT', 'Unsupported subscription product.');
+  assert(!revocationDate, 403, 'SUBSCRIPTION_REVOKED', 'This App Store subscription was refunded or revoked.');
+  if (requireAppleRoot) {
+    assert(environment === 'Production' || environment === 'Sandbox', 400, 'INVALID_APPLE_TRANSACTION', 'Unsupported App Store environment.');
+  }
+  return { transactionId, originalTransactionId, productId, bundleId, expiresDate, revocationDate, environment };
+}
+
+function rowToState(row: {
+  status: 'inactive' | 'active' | 'canceled' | 'expired';
+  provider: 'google_play' | 'apple' | 'stripe' | 'admin';
+  product_id: string;
+  price_hkd_cents: number;
+  current_period_end: string | null;
+  auto_renew: number;
+}): MobileSubscriptionState {
+  const periodEndMs = row.current_period_end ? Date.parse(row.current_period_end) : null;
+  const expired = periodEndMs !== null && Number.isFinite(periodEndMs) && periodEndMs <= Date.now();
+  const active = row.status === 'active' && !expired;
+  return {
+    active,
+    status: expired && row.status === 'active' ? 'expired' : row.status,
+    provider: row.provider,
+    product_id: row.product_id || MOBILE_SUBSCRIPTION_PRODUCT_ID,
+    price_hkd_cents: row.price_hkd_cents || MOBILE_SUBSCRIPTION_PRICE_HKD_CENTS,
+    current_period_end: row.current_period_end,
+    auto_renew: row.auto_renew === 1 && active,
+  };
 }
 
 export interface VerifiedGooglePlaySubscription {
@@ -210,19 +339,31 @@ export function inactiveMobileSubscription(): MobileSubscriptionState {
 
 export function mobileSubscriptionState(userId: string): MobileSubscriptionState {
   const row = one<MobileSubRow>('SELECT * FROM mobile_subscriptions WHERE user_id=?', userId);
-  if (!row) return inactiveMobileSubscription();
-  const periodEndMs = row.current_period_end ? Date.parse(row.current_period_end) : null;
-  const expired = periodEndMs !== null && Number.isFinite(periodEndMs) && periodEndMs <= Date.now();
-  const active = row.status === 'active' && !expired;
-  return {
-    active,
-    status: expired && row.status === 'active' ? 'expired' : row.status,
-    provider: row.provider,
-    product_id: row.product_id || MOBILE_SUBSCRIPTION_PRODUCT_ID,
-    price_hkd_cents: row.price_hkd_cents || MOBILE_SUBSCRIPTION_PRICE_HKD_CENTS,
-    current_period_end: row.current_period_end,
-    auto_renew: row.auto_renew === 1 && active,
-  };
+  const appleRow = one<AppleSubRow>('SELECT * FROM mobile_subscription_apple WHERE user_id=?', userId);
+  const candidates: Array<{ state: MobileSubscriptionState; updatedAt: string }> = [];
+  if (row) candidates.push({ state: rowToState(row), updatedAt: row.updated_at || '' });
+  if (appleRow) {
+    candidates.push({
+      state: rowToState({
+        status: appleRow.status,
+        provider: 'apple',
+        product_id: appleRow.product_id,
+        price_hkd_cents: appleRow.price_hkd_cents,
+        current_period_end: appleRow.current_period_end,
+        auto_renew: appleRow.auto_renew,
+      }),
+      updatedAt: appleRow.updated_at || '',
+    });
+  }
+  if (!candidates.length) return inactiveMobileSubscription();
+  const activeCandidates = candidates.filter(c => c.state.active);
+  if (activeCandidates.length === 1) return activeCandidates[0].state;
+  if (activeCandidates.length > 1) {
+    activeCandidates.sort((a, b) => (Date.parse(b.state.current_period_end || '') || 0) - (Date.parse(a.state.current_period_end || '') || 0));
+    return activeCandidates[0].state;
+  }
+  candidates.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+  return candidates[0].state;
 }
 
 export function isSeriesInMobileSubscription(seriesId: string): boolean {
@@ -472,6 +613,85 @@ export function registerMobileSubscription(
     res.json({ ok: true, status: verified.status, current_period_end: verified.currentPeriodEnd });
   });
 
+  app.post('/api/mobile-subscription/apple/verify', requireAuth, rateLimit('mobile-sub-verify', 30, 60_000), async (req, res) => {
+    const body = z
+      .object({
+        productId: z.string().trim().min(1).max(120),
+        transactionId: z.string().trim().min(1).max(120),
+        originalTransactionId: z.string().trim().min(1).max(120),
+        signedTransactionInfo: z.string().trim().min(20).max(16_384).optional(),
+        expiryTimeMillis: z.number().int().positive().optional(),
+        autoRenewing: z.boolean().optional(),
+        environment: z.enum(['Production', 'Sandbox', 'Xcode']).optional(),
+      })
+      .parse(req.body);
+    assert(body.productId === MOBILE_SUBSCRIPTION_PRODUCT_ID, 400, 'INVALID_PRODUCT', 'Unsupported subscription product.');
+    if (config.production) {
+      assert(body.signedTransactionInfo, 400, 'INVALID_APPLE_TRANSACTION', 'Signed StoreKit 2 transaction proof is required.');
+    }
+
+    let originalTxId = body.originalTransactionId;
+    let latestTxId = body.transactionId;
+    let expiryMs = body.expiryTimeMillis;
+    let environment = body.environment || 'Production';
+
+    if (body.signedTransactionInfo) {
+      const verified = await verifyAppleSignedTransaction(body.signedTransactionInfo, config.production);
+      assert(
+        verified.transactionId === body.transactionId && verified.originalTransactionId === body.originalTransactionId,
+        400,
+        'INVALID_APPLE_TRANSACTION',
+        'Apple transaction identifiers do not match signed payload.',
+      );
+      originalTxId = verified.originalTransactionId;
+      latestTxId = verified.transactionId;
+      if (verified.expiresDate) expiryMs = verified.expiresDate;
+      environment = verified.environment as 'Production' | 'Sandbox' | 'Xcode';
+    }
+
+    const defaultExpiryMs = Date.now() + 31 * 24 * 60 * 60 * 1000;
+    if (expiryMs !== undefined) {
+      assert(expiryMs > Date.now(), 400, 'SUBSCRIPTION_EXPIRED', 'This App Store subscription has already expired.');
+    }
+    const effectiveExpiryIso = new Date(expiryMs && expiryMs > Date.now() ? expiryMs : defaultExpiryMs).toISOString();
+
+    transaction(() => {
+      const existingOwner = one<{ user_id: string }>(
+        'SELECT user_id FROM mobile_subscription_apple WHERE original_transaction_id=?',
+        originalTxId,
+      );
+      assert(!existingOwner || existingOwner.user_id === req.user!.id, 409, 'PURCHASE_ALREADY_LINKED', 'This App Store subscription is already linked to another account.');
+      run(
+        `INSERT INTO mobile_subscription_apple (user_id, status, product_id, original_transaction_id, latest_transaction_id, environment, price_hkd_cents, current_period_end, auto_renew, updated_at)
+         VALUES (?, 'active', ?, ?, ?, ?, ?, ?, ?, datetime('now'))
+         ON CONFLICT(user_id) DO UPDATE SET
+           status = 'active',
+           product_id = excluded.product_id,
+           original_transaction_id = excluded.original_transaction_id,
+           latest_transaction_id = excluded.latest_transaction_id,
+           environment = excluded.environment,
+           price_hkd_cents = excluded.price_hkd_cents,
+           current_period_end = excluded.current_period_end,
+           auto_renew = excluded.auto_renew,
+           updated_at = datetime('now')`,
+        req.user!.id,
+        MOBILE_SUBSCRIPTION_PRODUCT_ID,
+        originalTxId,
+        latestTxId,
+        environment,
+        MOBILE_SUBSCRIPTION_PRICE_HKD_CENTS,
+        effectiveExpiryIso,
+        body.autoRenewing ?? true ? 1 : 0,
+      );
+    });
+
+    res.json({
+      ok: true,
+      subscription: mobileSubscriptionState(req.user!.id),
+      user: getUser(req.user!.id),
+    });
+  });
+
   app.post('/api/mobile-subscription/checkout', requireAuth, rateLimit('mobile-sub-checkout', 20, 60_000), async (req, res) => {
     const current = mobileSubscriptionState(req.user!.id);
     if (current.active) {
@@ -597,10 +817,16 @@ export function registerMobileSubscription(
       auto_renew: number;
       updated_at: string;
     }>(
-      `SELECT m.user_id, u.name, u.email, m.status, m.provider, m.price_hkd_cents, m.current_period_end, m.auto_renew, m.updated_at
-       FROM mobile_subscriptions m
-       JOIN users u ON u.id = m.user_id
-       ORDER BY m.updated_at DESC
+      `SELECT * FROM (
+         SELECT m.user_id, u.name, u.email, m.status, m.provider, m.price_hkd_cents, m.current_period_end, m.auto_renew, m.updated_at
+         FROM mobile_subscriptions m
+         JOIN users u ON u.id = m.user_id
+         UNION ALL
+         SELECT a.user_id, u.name, u.email, a.status, 'apple' AS provider, a.price_hkd_cents, a.current_period_end, a.auto_renew, a.updated_at
+         FROM mobile_subscription_apple a
+         JOIN users u ON u.id = a.user_id
+       )
+       ORDER BY updated_at DESC
        LIMIT 100`,
     );
     const activeSubscribers = subscribers.filter(
@@ -687,6 +913,9 @@ export function registerMobileSubscription(
       currentPeriodEnd: active ? new Date(Date.now() + (days ?? 30) * 24 * 60 * 60 * 1000).toISOString() : new Date().toISOString(),
       autoRenew: false,
     });
+    if (!active) {
+      run("UPDATE mobile_subscription_apple SET status='canceled', auto_renew=0, current_period_end=?, updated_at=datetime('now') WHERE user_id=?", new Date().toISOString(), targetUserId);
+    }
     res.json({ ok: true, subscription: mobileSubscriptionState(targetUserId) });
   });
 }

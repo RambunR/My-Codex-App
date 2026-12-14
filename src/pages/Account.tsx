@@ -5,7 +5,7 @@ import { useEffect,useRef,useState,type FormEvent } from 'react';
 import { Link,useLocation,useNavigate,useSearchParams } from 'react-router-dom';
 import { ArrowUpRight,ArrowRight,Eye,EyeOff,Mail,LockKeyhole,Sparkles,Wallet,Plus,ArrowDownLeft,ArrowUpRight as ArrowOut,Check,ShieldCheck,Clapperboard,Globe2,LogOut,Download,UserRound,ChevronDown,Film,Gift } from 'lucide-react';
 import { api,apiUrl,post,useApi,ApiError } from '../api';
-import { isNativeApp } from '../native';
+import { isIOSApp, isNativeApp } from '../native';
 import { useApp } from '../context';
 import { useI18n,type Key } from '../i18n';
 import { AuthGate,Avatar,Brand,Button,Empty,ErrorState,Loading,PageTitle,Modal } from '../ui';
@@ -152,7 +152,7 @@ function WechatRegistration(){
 }
 export function WalletPage(){return <AuthGate><WalletContent/></AuthGate>;}
 function WalletContent(){
-  const{t}=useI18n();const{user,refreshUser,checkout,toast,config}=useApp();const[amount,setAmount]=useState('10');const[busy,setBusy]=useState(false);const[params,setParams]=useSearchParams();const{data,loading,error,refresh}=useApi<any>('/api/wallet');const returnTo=params.get('return');
+  const{t,locale}=useI18n();const{user,refreshUser,checkout,toast,config}=useApp();const iosApp=isIOSApp();const[amount,setAmount]=useState('10');const[busy,setBusy]=useState(false);const[params,setParams]=useSearchParams();const{data,loading,error,refresh}=useApi<any>('/api/wallet');const returnTo=params.get('return');
   const minimum=Number.isFinite(config.limits.minWalletFundingUsd)?Math.round(config.limits.minWalletFundingUsd*100):MIN_WALLET_FUNDING_CENTS;
   const maximum=Number.isFinite(config.limits.maxWalletFundingUsd)?Math.min(Math.round(config.limits.maxWalletFundingUsd*100),MAX_WALLET_FUNDING_CENTS):MAX_WALLET_FUNDING_CENTS;
   const amountCents=parseUsdCents(amount);const validAmount=amountCents!==null&&amountCents>=minimum&&amountCents<=maximum;
@@ -192,7 +192,11 @@ function WalletContent(){
     {returnTo&&<Link to={safeNext(returnTo)} className="back-link"><ArrowRight size={16}/>{t('continueWatching')}</Link>}
     <div className="wallet-grid">
       <section className="balance-card"><div className="balance-card-header"><Wallet size={25}/><span>USD</span></div><span>{t('balance')}</span><strong>{usd(user?.wallet_micros||0)}</strong><p>{t('walletNote')}</p><div className="balance-card-bottom"><span><ShieldCheck size={14}/>{t('setYourPrice')}</span><span>LingYing</span></div><div className="balance-decoration"/></section>
-      <section className="panel topup-panel">
+      {iosApp?<section className="panel topup-panel">
+        <h2>{locale==='zh-TW'?'手機月費通行證':locale==='zh-CN'?'手机月费通行证':'Mobile Pass'}</h2>
+        <p>{locale==='zh-TW'?'您帳號中已有的錢包餘額會即時同步，可直接用於解鎖劇集。在 iOS App 內可透過 App Store 訂閱每月 HK$88 手機月費通行證，無限暢看每月精選 20+ 部短劇。':locale==='zh-CN'?'您账户中已有的钱包余额会实时同步，可直接用于解锁剧集。在 iOS App 内可通过 App Store 订阅每月 HK$88 手机月费通行证，无限畅看每月精选 20+ 部短剧。':'Your existing synced wallet balance is ready to unlock episodes anytime. Subscribe to LingYing Mobile Pass (HK$88/month) via Apple In-App Purchase for unlimited access to 20+ curated series.'}</p>
+        <Link to="/mobile-pass" className="button primary wide"><Sparkles size={17}/>{locale==='zh-TW'?'查看手機月費通行證':locale==='zh-CN'?'查看手机月费通行证':'View Mobile Pass'}</Link>
+      </section>:<section className="panel topup-panel">
         <h2>{t('addFunds')}</h2><p id="wallet-amount-hint">{fundingMessage('walletFundingHint')}</p>
         <div className="amount-options wallet-funding-options">{presets.map(cents=>{const bonus=bonusFor(cents);return <button type="button" className={amountCents===cents?'active':''} aria-pressed={amountCents===cents} aria-label={presetLabel(cents,bonus)} key={cents} onClick={()=>setAmount((cents/100).toFixed(2))}>
           <span className="funding-option-amount">US${cents/100}{amountCents===cents&&<Check size={12} aria-hidden="true"/>}</span>
@@ -207,7 +211,7 @@ function WalletContent(){
         <p className="field-hint">{t('zeroSubscriptionNote')}</p>
         {(config.paymentsMode==='demo'||config.paymentsTestMode)&&<p className="payment-disclosure"><ShieldCheck size={14}/>{t(config.paymentsTestMode?'stripeTestPaymentBody':'testPaymentBody')}</p>}
         {!paymentsAvailable&&!user?.payment_review&&<p className="form-error">{t('paymentUnavailable')}</p>}
-      </section>
+      </section>}
     </div>
     <section className="panel ledger-panel"><div className="panel-heading"><h2>{t('transactionHistory')}</h2><Wallet size={18}/></div>{loading?<Loading/>:error?<ErrorState error={error} retry={refresh}/>:data?.ledger.length?<div className="ledger-list">{data.ledger.map((item:any)=><div key={item.id} className="ledger-row">
       <span className={`ledger-icon ${item.kind==='funding_bonus'?'funding-bonus':item.amount_micros>0?'positive':''}`}>{item.kind==='funding_bonus'?<Gift size={19} aria-hidden="true"/>:item.amount_micros>0?<ArrowDownLeft size={19}/>:<ArrowOut size={19}/>}</span>
