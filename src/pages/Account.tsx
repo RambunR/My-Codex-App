@@ -5,7 +5,7 @@ import { useEffect,useRef,useState,type FormEvent } from 'react';
 import { Link,useLocation,useNavigate,useSearchParams } from 'react-router-dom';
 import { ArrowUpRight,ArrowRight,Eye,EyeOff,Mail,LockKeyhole,Sparkles,Wallet,Plus,ArrowDownLeft,ArrowUpRight as ArrowOut,Check,ShieldCheck,Clapperboard,Globe2,LogOut,Download,UserRound,ChevronDown,Film,Gift,ShoppingBag } from 'lucide-react';
 import { api,apiUrl,post,useApi,ApiError } from '../api';
-import { isNativeApp, openExternalUrl } from '../native';
+import { isIOSApp, isNativeApp, openExternalUrl } from '../native';
 import { GooglePlayWalletPackages } from '../components/GooglePlayWalletPackages';
 import { useApp } from '../context';
 import { useI18n,type Key } from '../i18n';
@@ -159,7 +159,7 @@ function WechatRegistration(){
 }
 export function WalletPage(){return <AuthGate><WalletContent/></AuthGate>;}
 function WalletContent(){
-  const{t}=useI18n();const{user,refreshUser,checkout,toast,config}=useApp();const[amount,setAmount]=useState('10');const[busy,setBusy]=useState(false);const[params,setParams]=useSearchParams();const{data,loading,error,refresh}=useApi<any>('/api/wallet');const returnTo=params.get('return');
+  const{t,locale}=useI18n();const{user,refreshUser,checkout,toast,config}=useApp();const iosApp=isIOSApp();const[amount,setAmount]=useState('10');const[busy,setBusy]=useState(false);const[params,setParams]=useSearchParams();const{data,loading,error,refresh}=useApi<any>('/api/wallet');const returnTo=params.get('return');
   const minimum=Number.isFinite(config.limits.minWalletFundingUsd)?Math.round(config.limits.minWalletFundingUsd*100):MIN_WALLET_FUNDING_CENTS;
   const maximum=Number.isFinite(config.limits.maxWalletFundingUsd)?Math.min(Math.round(config.limits.maxWalletFundingUsd*100),MAX_WALLET_FUNDING_CENTS):MAX_WALLET_FUNDING_CENTS;
   const amountCents=parseUsdCents(amount);const validAmount=amountCents!==null&&amountCents>=minimum&&amountCents<=maximum;
@@ -199,7 +199,13 @@ function WalletContent(){
     {returnTo&&<Link to={safeNext(returnTo)} className="back-link"><ArrowRight size={16}/>{t('continueWatching')}</Link>}
     <div className="wallet-grid">
       <section className="balance-card"><div className="balance-card-header"><Wallet size={25}/><span>USD</span></div><span>{t('balance')}</span><strong>{usd(user?.wallet_micros||0)}</strong><p>{t('walletNote')}</p><div className="balance-card-bottom"><span><ShieldCheck size={14}/>{t('setYourPrice')}</span><span>LingYing</span></div><div className="balance-decoration"/></section>
-      {isNativeApp() ? (
+      {iosApp ? (
+        <section className="panel topup-panel">
+          <h2>{locale==='zh-TW'?'手機月費通行證':locale==='zh-CN'?'手机月费通行证':'Mobile Pass'}</h2>
+          <p>{locale==='zh-TW'?'您帳號中已有的錢包餘額會即時同步，可直接用於解鎖劇集。在 iOS App 內可透過 App Store 訂閱每月 HK$88 手機月費通行證，無限暢看每月精選 20+ 部短劇。':locale==='zh-CN'?'您账户中已有的钱包余额会实时同步，可直接用于解锁剧集。在 iOS App 内可通过 App Store 订阅每月 HK$88 手机月费通行证，无限畅看每月精选 20+ 部短剧。':'Your existing synced wallet balance is ready to unlock episodes anytime. Subscribe to LingYing Mobile Pass (HK$88/month) via Apple In-App Purchase for unlimited access to 20+ curated series.'}</p>
+          <Link to="/mobile-pass" className="button primary wide"><Sparkles size={17}/>{locale==='zh-TW'?'查看手機月費通行證':locale==='zh-CN'?'查看手机月费通行证':'View Mobile Pass'}</Link>
+        </section>
+      ) : isNativeApp() ? (
         <GooglePlayWalletPackages onCredited={refresh} />
       ) : (
       <section className="panel topup-panel">

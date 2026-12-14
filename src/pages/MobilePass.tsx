@@ -4,7 +4,7 @@ import { Check, Crown, Play, RotateCcw, ShieldCheck, Sparkles } from 'lucide-rea
 import { post, useApi } from '../api';
 import { useApp } from '../context';
 import { useI18n } from '../i18n';
-import { isNativeApp, openExternalUrl } from '../native';
+import { isIOSApp, isNativeApp } from '../native';
 import { Button, Empty, ErrorState, Loading, PageTitle, SeriesCard } from '../ui';
 import type { Series } from '../../shared/config';
 import { MOBILE_SUBSCRIPTION_PRODUCT_ID, type MobileSubscriptionState } from '../../shared/mobile-subscription';
@@ -35,8 +35,29 @@ interface PlayBillingBridge {
   queryActiveSubscriptions?: () => Promise<{ purchases: PlayBillingPurchase[] }>;
 }
 
+interface AppleBillingPurchase {
+  productId: string;
+  transactionId: string;
+  originalTransactionId: string;
+  signedTransactionInfo?: string;
+  purchaseTimeMillis?: number;
+  expiryTimeMillis?: number;
+  autoRenewing?: boolean;
+  environment?: 'Production' | 'Sandbox' | 'Xcode';
+}
+
+interface AppleBillingBridge {
+  purchaseSubscription?: (opts: { productId: string }) => Promise<AppleBillingPurchase>;
+  restorePurchases?: () => Promise<{ purchases: AppleBillingPurchase[] }>;
+  queryActiveSubscriptions?: () => Promise<{ purchases: AppleBillingPurchase[] }>;
+}
+
 function getPlayBilling(): PlayBillingBridge | undefined {
   return (window as unknown as { Capacitor?: { Plugins?: { PlayBilling?: PlayBillingBridge } } }).Capacitor?.Plugins?.PlayBilling;
+}
+
+function getAppleBilling(): AppleBillingBridge | undefined {
+  return (window as unknown as { Capacitor?: { Plugins?: { AppleBilling?: AppleBillingBridge } } }).Capacitor?.Plugins?.AppleBilling;
 }
 
 export function MobilePass() {
@@ -49,6 +70,7 @@ export function MobilePass() {
   const [restoring, setRestoring] = useState(false);
   const reconciled = useRef('');
 
+  const iosApp = isIOSApp();
   const isZhTW = locale === 'zh-TW';
   const isZhCN = locale === 'zh-CN';
   const isJa = locale === 'ja';
@@ -70,7 +92,9 @@ export function MobilePass() {
     activeBadge: isZhTW ? '會員生效中' : isZhCN ? '会员生效中' : isJa ? '加入中' : isKo ? '구독 중' : 'Active Pass',
     subscribeBtn: isZhTW ? '立即訂閱 · HK$88 / 月' : isZhCN ? '立即订阅 · HK$88 / 月' : isJa ? '登録する · HK$88 / 月' : isKo ? '구독하기 · HK$88 / 월' : 'Subscribe · HK$88 / month',
     signInBtn: isZhTW ? '登入後訂閱 · HK$88 / 月' : isZhCN ? '登录后订阅 · HK$88 / 月' : isJa ? 'サインインして登録' : isKo ? '로그인 후 구독하기' : 'Sign in to Subscribe · HK$88/mo',
-    restoreBtn: isZhTW ? '恢復 Google Play 訂閱' : isZhCN ? '恢复 Google Play 订阅' : isJa ? '購入を復元' : isKo ? '구매 복원' : 'Restore Google Play Purchase',
+    restoreBtn: iosApp
+      ? (isZhTW ? '恢復 App Store 購買' : isZhCN ? '恢复 App Store 购买' : isJa ? '購入を復元' : isKo ? '구매 복원' : 'Restore App Store Purchase')
+      : (isZhTW ? '恢復 Google Play 訂閱' : isZhCN ? '恢复 Google Play 订阅' : isJa ? '購入を復元' : isKo ? '구매 복원' : 'Restore Google Play Purchase'),
     includedHeading: isZhTW ? '本月手機會員專屬免費短劇（20部精選）' : isZhCN ? '本月手机会员专属免费短剧（20部精选）' : isJa ? '今月のモバイル会員限定・無料ドラマ' : isKo ? '이달의 모바일 구독 전용 무료 드라마' : "This Month's Mobile-Exclusive Free Dramas",
     includedCount: (n: number) =>
       isZhTW ? `目前已精選 ${n} 部劇集（僅限手機訂閱會員免費觀看）`
@@ -79,22 +103,31 @@ export function MobilePass() {
             : isKo ? `현재 ${n}개 시리즈 포함 (모바일 구독 회원 전용 무료)`
               : `${n} curated series included free exclusively for Mobile Pass subscribers`,
     perks: isZhTW
-      ? ['精選 20+ 部完整劇集全集免費觀看', '手機 App 與帳號雲端即時同步', '非訂閱用戶仍維持單集付費，隨時可取消續訂']
+      ? ['精選 20+ 部完整劇集全集免費觀看', '手機 App 與帳號雲端即時同步', iosApp ? '透過 Apple App 內購買自動續訂，隨時可於 Apple 帳號設定取消' : '非訂閱用戶仍維持單集付費，隨時可取消續訂']
       : isZhCN
-        ? ['精选 20+ 部完整剧集全集免费观看', '手机 App 与账号云端实时同步', '非订阅用户仍维持单集付费，随时可取消续订']
+        ? ['精选 20+ 部完整剧集全集免费观看', '手机 App 与账号云端实时同步', iosApp ? '通过 Apple App 内购买自动续订，随时可在 Apple 账户设置取消' : '非订阅用户仍维持单集付费，随时可取消续订']
         : isJa
-          ? ['厳選 20 作品以上の全話を追加料金なしで視聴', 'Web・モバイルアプリ間で会員ステータスを即時同期', '自動更新はいつでもキャンセル可能']
+          ? ['厳選 20 作品以上の全話を追加料金なしで視聴', 'モバイルアプリとアカウント間で会員ステータスを即時同期', '自動更新はいつでもキャンセル可能']
           : isKo
             ? ['엄선된 20편 이상 시리즈 전 회차 무료 감상', '앱과 계정이 실시간 동기화되어 즉시 시청', '언제든지 간편하게 해지 가능']
             : ['Watch every episode of 20+ curated series freely', 'Synced live across your LingYing account', 'Recurring HK$88/month — cancel anytime'],
     renewsOn: (date: string) =>
       isZhTW ? `有效期至 ${date}` : isZhCN ? `有效期至 ${date}` : isJa ? `有効期限: ${date}` : isKo ? `만료일: ${date}` : `Valid through ${date}`,
     activatedMsg: isZhTW ? '手機月費通行證已開通！立即暢看所有精選劇集。' : isZhCN ? '手机月费通行证已开通！立即畅看所有精选剧集。' : 'Mobile Pass activated! Enjoy unlimited access to all selected series.',
-    playUnavailable: isZhTW
-      ? 'Google Play 訂閱商品正在啟用中，請確認已透過 Google Play 商店安裝最新版 App。'
-      : isZhCN
-        ? 'Google Play 订阅商品正在启用中，请确认已通过 Google Play 商店安装最新版 App。'
-        : 'Google Play subscription product is being activated. Please ensure you installed the latest build from Google Play.',
+    playUnavailable: iosApp
+      ? (isZhTW
+        ? 'App Store 訂閱商品尚未就緒，請稍後再試或確認已安裝最新 iOS 版本。'
+        : isZhCN
+          ? 'App Store 订阅商品尚未就绪，请稍后再试或确认已安装最新 iOS 版本。'
+          : 'App Store subscription product is currently unavailable. Please ensure you have the latest iOS build installed.')
+      : (isZhTW
+        ? 'Google Play 訂閱商品正在啟用中，請確認已透過 Google Play 商店安裝最新版 App。'
+        : isZhCN
+          ? 'Google Play 订阅商品正在启用中，请确认已通过 Google Play 商店安装最新版 App。'
+          : 'Google Play subscription product is being activated. Please ensure you installed the latest build from Google Play.'),
+    noActivePurchase: iosApp
+      ? (isZhTW ? '找不到有效的 App Store 訂閱紀錄。' : isZhCN ? '未找到有效的 App Store 订阅记录。' : 'No active App Store subscription found on this Apple Account.')
+      : (isZhTW ? '找不到有效的 Google Play 訂閱紀錄。' : isZhCN ? '未找到有效的 Google Play 订阅记录。' : 'No active Google Play subscription found on this account.'),
   };
 
   useEffect(() => {
@@ -148,6 +181,27 @@ export function MobilePass() {
               : 'LingYing Mobile Pass is exclusive to the LingYingDrama mobile app. Please open the app to subscribe.',
         );
       }
+      if (iosApp) {
+        const apple = getAppleBilling();
+        if (!apple?.purchaseSubscription) {
+          throw new Error(copy.playUnavailable);
+        }
+        const purchase = await apple.purchaseSubscription({ productId: MOBILE_SUBSCRIPTION_PRODUCT_ID });
+        const verified = await post<{ ok: boolean; user?: any }>('/api/mobile-subscription/apple/verify', {
+          productId: purchase.productId || MOBILE_SUBSCRIPTION_PRODUCT_ID,
+          transactionId: purchase.transactionId,
+          originalTransactionId: purchase.originalTransactionId,
+          signedTransactionInfo: purchase.signedTransactionInfo,
+          expiryTimeMillis: purchase.expiryTimeMillis,
+          autoRenewing: purchase.autoRenewing ?? true,
+          environment: purchase.environment,
+        });
+        if (verified.user) setUser(verified.user);
+        else await refreshUser();
+        refresh();
+        toast(copy.activatedMsg);
+        return;
+      }
       const billing = getPlayBilling();
       if (!billing?.purchaseSubscription) {
         throw new Error(copy.playUnavailable);
@@ -171,22 +225,51 @@ export function MobilePass() {
     }
   };
 
-  const restoreGooglePlay = async () => {
+  const restorePurchase = async () => {
     if (!user) {
       navigate('/auth?next=/mobile-pass');
       return;
     }
-    const billing = getPlayBilling();
-    if (!billing?.queryActiveSubscriptions) {
-      toast(copy.playUnavailable, true);
-      return;
-    }
     setRestoring(true);
     try {
+      if (iosApp) {
+        const apple = getAppleBilling();
+        if (!apple?.restorePurchases && !apple?.queryActiveSubscriptions) {
+          toast(copy.playUnavailable, true);
+          return;
+        }
+        const res = apple.restorePurchases
+          ? await apple.restorePurchases()
+          : await apple.queryActiveSubscriptions!();
+        const match = (res.purchases || []).find(p => p.productId === MOBILE_SUBSCRIPTION_PRODUCT_ID && p.originalTransactionId);
+        if (!match) {
+          toast(copy.noActivePurchase, true);
+          return;
+        }
+        const verified = await post<{ ok: boolean; user?: any }>('/api/mobile-subscription/apple/verify', {
+          productId: match.productId,
+          transactionId: match.transactionId,
+          originalTransactionId: match.originalTransactionId,
+          signedTransactionInfo: match.signedTransactionInfo,
+          expiryTimeMillis: match.expiryTimeMillis,
+          autoRenewing: match.autoRenewing ?? true,
+          environment: match.environment,
+        });
+        if (verified.user) setUser(verified.user);
+        else await refreshUser();
+        refresh();
+        toast(copy.activatedMsg);
+        return;
+      }
+      const billing = getPlayBilling();
+      if (!billing?.queryActiveSubscriptions) {
+        toast(copy.playUnavailable, true);
+        return;
+      }
       const res = await billing.queryActiveSubscriptions();
       const match = (res.purchases || []).find(p => p.productId === MOBILE_SUBSCRIPTION_PRODUCT_ID && p.purchaseToken);
       if (!match) {
-        toast(isZhTW ? '找不到有效的 Google Play 訂閱紀錄。' : isZhCN ? '未找到有效的 Google Play 订阅记录。' : 'No active Google Play subscription found on this account.', true);
+        toast(copy.noActivePurchase, true);
         return;
       }
       const verified = await post<{ ok: boolean; user?: any }>('/api/mobile-subscription/google-play/verify', {
@@ -256,7 +339,7 @@ export function MobilePass() {
             </Button>
           )}
           {isNativeApp() && !active && (
-            <Button className="button secondary wide" busy={restoring} onClick={restoreGooglePlay}>
+            <Button className="button secondary wide" busy={restoring} onClick={restorePurchase}>
               <RotateCcw size={15} />
               {copy.restoreBtn}
             </Button>
@@ -265,11 +348,17 @@ export function MobilePass() {
         <p className="field-hint mobile-pass-legal">
           <ShieldCheck size={14} aria-hidden="true" />
           <span>
-            {isZhTW
-              ? '訂閱方案僅解鎖管理員精選之手機會員片單，隨時可於 Google Play 或帳戶設定中取消。'
-              : isZhCN
-                ? '订阅方案仅解锁管理员精选之手机会员片单，随时可于 Google Play 或账户设置中取消。'
-                : 'Unlocks all curated Mobile Pass series at HK$88/month. Non-included series remain available via one-time unlocks. '}
+            {iosApp
+              ? (isZhTW
+                ? '訂閱將透過您的 Apple 帳號扣款並於當期結束前 24 小時內自動續訂，除非提前至少 24 小時於 Apple 帳號設定中取消。'
+                : isZhCN
+                  ? '订阅将通过您的 Apple 账户扣款并于本期结束前 24 小时内自动续订，除非提前至少 24 小时在 Apple 账户设置中取消。'
+                  : 'Payment will be charged to your Apple Account at confirmation of purchase and automatically renews at HK$88/month unless canceled at least 24 hours before the end of the current period in Apple Account Settings. ')
+              : (isZhTW
+                ? '訂閱方案僅解鎖管理員精選之手機會員片單，隨時可於 Google Play 或帳戶設定中取消。'
+                : isZhCN
+                  ? '订阅方案仅解锁管理员精选之手机会员片单，随时可于 Google Play 或账户设置中取消。'
+                  : 'Unlocks all curated Mobile Pass series at HK$88/month. Non-included series remain available via one-time unlocks. ')}
             <Link to="/terms">Terms</Link> · <Link to="/privacy">Privacy</Link>
           </span>
         </p>

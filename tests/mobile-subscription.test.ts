@@ -255,3 +255,63 @@ test('Google Play wallet funding packages apply 10% app fee, verify server-side,
   assert.match(exchanged.data.session_token, /^[a-f0-9]{64}$/);
   await request('/api/auth/mobile-exchange', { code }, '', 401);
 });
+
+test('Apple StoreKit 2 verification activates iOS subscription, blocks cross-account theft, requires JWS in production, and honors admin revocation', async () => {
+  const iosViewer = await request('/api/auth/register', { name: 'iOS Viewer', email: 'ios-sub@example.test', password }, '', 201);
+  const iosThief = await request('/api/auth/register', { name: 'iOS Thief', email: 'ios-thief@example.test', password }, '', 201);
+  const admin = await request('/api/auth/register', { name: 'iOS Admin', email: 'ios-admin@example.test', password }, '', 201);
+  run("UPDATE users SET role='admin' WHERE id=?", admin.data.user.id);
+
+  const assignedSeriesId = 'sub-series-01';
+  const IOS_HEADERS = { 'X-LingYing-Native': '1', Origin: 'capacitor://localhost' };
+  const iosNativeLogin = await request('/api/auth/login', { email: 'ios-sub@example.test', password }, '', 200, 'POST', IOS_HEADERS);
+  const IOS_AUTH_HEADERS = { ...IOS_HEADERS, Authorization: `Bearer ${iosNativeLogin.data.session_token}` };
+  const origTx = 'orig-apple-tx-' + randomUUID();
+  const txId = 'apple-tx-' + randomUUID();
+  const futureMs = Date.now() + 30 * 24 * 60 * 60 * 1000;
+
+  // In production mode, unsigned payloads must be rejected
+  const prevProd = config.production;
+  config.production = true;
+  try {
+    await request('/api/mobile-subscription/apple/verify', {
+      productId: MOBILE_SUBSCRIPTION_PRODUCT_ID,
+      transactionId: txId,
+      originalTransactionId: origTx,
+      expiryTimeMillis: futureMs,
+    }, iosViewer.cookie, 400);
+  } finally {
+    config.production = prevProd;
+  }
+
+  // Test/non-production verification activates subscription on additive table
+  const verified = await request('/api/mobile-subscription/apple/verify', {
+    productId: MOBILE_SUBSCRIPTION_PRODUCT_ID,
+    transactionId: txId,
+    originalTransactionId: origTx,
+    expiryTimeMillis: futureMs,
+    autoRenewing: true,
+    environment: 'Sandbox',
+  }, iosViewer.cookie, 200);
+  assert.equal(verified.data.ok, true);
+  assert.equal(verified.data.subscription.active, true);
+  assert.equal(verified.data.subscription.provider, 'apple');
+
+  // Cross-account theft of same originalTransactionId is blocked (409)
+  await request('/api/mobile-subscription/apple/verify', {
+    productId: MOBILE_SUBSCRIPTION_PRODUCT_ID,
+    transactionId: 'apple-tx-' + randomUUID(),
+    originalTransactionId: origTx,
+    expiryTimeMillis: futureMs,
+  }, iosThief.cookie, 409);
+
+  // iOS native capacitor://localhost unlocks admin-assigned series
+  const unlocked = await request(`/api/series/${assignedSeriesId}`, undefined, '', 200, 'GET', IOS_AUTH_HEADERS);
+  assert.equal(unlocked.data.episodes[1].unlocked, true);
+
+  // Admin dashboard lists Apple subscriber and can revoke it
+  const adminList = await request('/api/admin/mobile-subscription', undefined, admin.cookie, 200);
+  assert.ok(adminList.data.subscribers.some((s: any) => s.user_id === iosViewer.data.user.id && s.provider === 'apple'));
+  const revoked = await request(`/api/admin/mobile-subscription/users/${iosViewer.data.user.id}`, { active: false }, admin.cookie, 200);
+  assert.equal(revoked.data.subscription.active, false);
+});
