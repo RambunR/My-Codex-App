@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { ArrowRight, Check, Clapperboard, Crown, ExternalLink, RotateCcw, Sparkles, Wallet } from 'lucide-react';
+import { ArrowRight, Check, Crown, ExternalLink, RotateCcw, Sparkles, Wallet } from 'lucide-react';
 import { post, useApi } from '../api';
 import { useApp } from '../context';
 import { useI18n } from '../i18n';
@@ -228,7 +228,7 @@ export function ShopPage() {
 
       <section className="panel shop-creator-promo">
         <div className="shop-creator-icon">
-          <Clapperboard size={20} aria-hidden="true" />
+          <img src="/images/creator-pass-icon.png?v=2" alt="" width={46} height={46} />
         </div>
         <div className="shop-creator-copy">
           <h3>{copy.creatorTitle}</h3>

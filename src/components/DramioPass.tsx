@@ -12,7 +12,7 @@ import '../pass-promotion.css';
 export function DramioPassIcon({className='',size=64}:{className?:string;size?:number}){
   const[missing,setMissing]=useState(false);
   return <span className={`dramio-pass-icon ${className}`} style={{width:size,height:size}} aria-hidden="true">
-    {!missing?<img src="/dramio-pass.png" alt="" width={size} height={size} onError={()=>setMissing(true)}/>:<span className="dramio-pass-fallback"><Ticket size={size*.72} strokeWidth={1.4}/><Play className="dramio-pass-fallback-play" size={size*.24} fill="currentColor" strokeWidth={0}/><Sparkles className="dramio-pass-fallback-sparkle" size={size*.2}/></span>}
+    {!missing?<img src="/images/creator-pass-icon.png?v=2" alt="" width={size} height={size} onError={()=>setMissing(true)}/>:<span className="dramio-pass-fallback"><Ticket size={size*.72} strokeWidth={1.4}/><Play className="dramio-pass-fallback-play" size={size*.24} fill="currentColor" strokeWidth={0}/><Sparkles className="dramio-pass-fallback-sparkle" size={size*.2}/></span>}
   </span>;
 }
 

@@ -49,27 +49,39 @@ export function Home(){
   const mobileExclusiveSeries=(mobileSub.data?.series||[]).slice(0,20);
   const mobileSectionTitle=locale==='zh-TW'?'本月手機會員專屬免費短劇':locale==='zh-CN'?'本月手机会员专属免费短剧':locale==='ja'?'今月のモバイル会員限定・無料ドラマ':locale==='ko'?'이달의 모바일 구독 전용 무료 드라마':"This Month's Free Mobile-Exclusive Dramas";
   const mobileSectionDesc=locale==='zh-TW'?'每月精選 20 部免費短劇，僅限手機 App 月費會員（HK$88/月）免費觀看':locale==='zh-CN'?'每月精选 20 部免费短剧，仅限手机 App 月费会员（HK$88/月）免费观看':locale==='ja'?'モバイルパス（月額HK$88）会員限定の今月の無料対象作品':locale==='ko'?'모바일 패스(월 HK$88) 앱 구독 회원 전용 이달의 무료 드라마':'Curated monthly lineup free exclusively in the mobile app for HK$88/mo subscribers';
-  return <div className="page catalog-page home-page"><div className="home-heading"><div><span className="eyebrow"><span className="tiny-dot"/>{t('heroEyebrow')}</span><h1>{t('heroTitle').replace('\n',' ')}</h1></div><span className="home-heading-note"><Globe2 size={15}/>{t('worldTitle')}</span></div>
+  const creatorPassEyebrow=locale==='zh-TW'?'創作者通行證':locale==='zh-CN'?'创作者通行证':locale==='ja'?'クリエイターパス':locale==='ko'?'크리에이터 패스':'CREATOR PASS';
+  const creatorPassTitle=locale==='zh-TW'?'創作者通行證 · 上傳您的原創短劇':locale==='zh-CN'?'创作者通行证 · 上传您的原创短剧':locale==='ja'?'クリエイターパス · 短編ドラマを配信':locale==='ko'?'크리에이터 패스 · 숏드라마 업로드':'Creator Pass · Upload Your Short Drama';
+  const creatorPassWebDesc=locale==='zh-TW'?'開通創作者通行證，上傳您的原創豎屏短劇作品並享有 70% 收益分潤':locale==='zh-CN'?'开通创作者通行证，上传您的原创竖屏短剧作品并享有 70% 收益分润':locale==='ja'?'クリエイターパスを有効化してオリジナル縦型短編ドラマを配信し、売上の 70% を獲得しよう':locale==='ko'?'크리에이터 패스를 활성화하고 오리지널 숏드라마를 업로드해 수익의 70%를 받으세요':'Open Creator Studio to activate Creator Pass, upload your short dramas & earn 70%';
+  const creatorPassNativeDesc=locale==='zh-TW'?'前往官方網站 lingyingdrama.com 開通創作者通行證，上傳短劇並賺取 70% 收益分潤':locale==='zh-CN'?'前往官方网站 lingyingdrama.com 开通创作者通行证，上传短剧并赚取 70% 收益分润':locale==='ja'?'lingyingdrama.com にアクセスしてクリエイターパスを有効化し、作品をアップロードしよう':'Go to lingyingdrama.com on the web to activate Creator Pass, upload your short dramas & earn 70%';
+  const creatorPassCta=locale==='zh-TW'?'前往開通':locale==='zh-CN'?'立即开通':locale==='ja'?'今すぐ開始':locale==='ko'?'시작하기':t('startCreating');
+  return <div className="page catalog-page home-page">
+    {!isNativeApp()&&(
+      <Link to="/studio" className="creator-pass-home-banner creator-pass-web-banner">
+        <img className="creator-pass-banner-bg" src="/images/creator-pass-banner.jpg" alt="" aria-hidden="true"/>
+        <span className="creator-pass-banner-scrim" aria-hidden="true"/>
+        <span className="creator-pass-home-icon"><img src="/images/creator-pass-icon.png?v=2" alt="" width={52} height={52}/></span>
+        <div className="creator-pass-home-copy">
+          <span className="creator-pass-home-eyebrow"><Sparkles size={12} aria-hidden="true"/>{creatorPassEyebrow}</span>
+          <strong>{creatorPassTitle}</strong>
+          <small>{creatorPassWebDesc}</small>
+        </div>
+        <span className="creator-pass-home-cta">{creatorPassCta}<ArrowUpRight size={16} aria-hidden="true"/></span>
+      </Link>
+    )}
+    <div className="home-heading"><div><span className="eyebrow"><span className="tiny-dot"/>{t('heroEyebrow')}</span><h1>{t('heroTitle').replace('\n',' ')}</h1></div><span className="home-heading-note"><Globe2 size={15}/>{t('worldTitle')}</span></div>
     {heroLoading?<div className="hero hero-bounded skeleton"/>:heroAvailable?<SuggestedHero suggestions={highlights} fallback={all[0]}/>:heroError?<ErrorState error={heroError} retry={()=>{refresh();featured.refresh();}}/>:<Empty title={t('noResults')} action={<Link to="/studio" className="button primary">{t('startCreating')}</Link>}/>}
     <div className="genre-bar" role="group" aria-label={t('genre')}>{['all','romance','romantic-comedy','fantasy','thriller','drama','comedy','sci-fi','animation','ai'].map(g=><button key={g} className={genre===g?'active':''} aria-pressed={genre===g} onClick={()=>setGenre(g)}>{g==='ai'&&<Sparkles size={14}/>} {t(g==='ai'?'aiStories':g==='all'?'all':g==='animation'?formatKey(g):genreKey(g))}</button>)}<Link to="/browse" className="genre-more" aria-label={t('allGenres')}><SlidersHorizontal size={17}/></Link></div>
-    {isNativeApp()?(
+    {isNativeApp()&&(
       <button type="button" className="creator-pass-home-banner" onClick={()=>void openExternalUrl('https://lingyingdrama.com/studio')}>
-        <span className="creator-pass-home-icon"><Clapperboard size={19} aria-hidden="true"/></span>
-        <div>
-          <strong>{locale==='zh-TW'?'創作者通行證 · 上傳您的原創短劇':locale==='zh-CN'?'创作者通行证 · 上传您的原创短剧':locale==='ja'?'クリエイターパス · 短編ドラマを配信':locale==='ko'?'크리에이터 패스 · 숏드라마 업로드':'Creator Pass · Upload Your Short Drama'}</strong>
-          <small>{locale==='zh-TW'?'前往官方網站 lingyingdrama.com 開通創作者通行證，上傳短劇並賺取 70% 收益分潤':locale==='zh-CN'?'前往官方网站 lingyingdrama.com 开通创作者通行证，上传短剧并赚取 70% 收益分润':locale==='ja'?'lingyingdrama.com にアクセスしてクリエイターパスを有効化し、作品をアップロードしよう':'Go to lingyingdrama.com on the web to activate Creator Pass, upload your short dramas & earn 70%'}</small>
+        <img className="creator-pass-banner-bg" src="/images/creator-pass-banner.jpg" alt="" aria-hidden="true"/>
+        <span className="creator-pass-banner-scrim" aria-hidden="true"/>
+        <span className="creator-pass-home-icon"><img src="/images/creator-pass-icon.png?v=2" alt="" width={42} height={42}/></span>
+        <div className="creator-pass-home-copy">
+          <strong>{creatorPassTitle}</strong>
+          <small>{creatorPassNativeDesc}</small>
         </div>
-        <ArrowUpRight size={17} aria-hidden="true"/>
+        <ArrowUpRight className="creator-pass-home-arrow" size={17} aria-hidden="true"/>
       </button>
-    ):(
-      <Link to="/studio" className="creator-pass-home-banner">
-        <span className="creator-pass-home-icon"><Clapperboard size={19} aria-hidden="true"/></span>
-        <div>
-          <strong>{locale==='zh-TW'?'創作者通行證 · 上傳您的原創短劇':locale==='zh-CN'?'创作者通行证 · 上传您的原创短剧':locale==='ja'?'クリエイターパス · 短編ドラマを配信':locale==='ko'?'크리에이터 패스 · 숏드라마 업로드':'Creator Pass · Upload Your Short Drama'}</strong>
-          <small>{locale==='zh-TW'?'前往網站創作者中心開通通行證，上傳您的短劇作品並享有 70% 收益分潤':locale==='zh-CN'?'前往网站创作者中心开通通行证，上传您的短剧作品并享有 70% 收益分润':'Open Creator Studio to activate Creator Pass, upload your short dramas & earn 70%'}</small>
-        </div>
-        <ArrowUpRight size={17} aria-hidden="true"/>
-      </Link>
     )}
     {isNativeApp()&&<Link to="/shop" className="mobile-pass-home-banner">
       <span className="mobile-pass-home-icon"><Crown size={19} aria-hidden="true"/></span>

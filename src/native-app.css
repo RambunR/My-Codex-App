@@ -549,53 +549,186 @@
   border-radius: 18px;
 }
 
-/* Creator Pass Home Promo Banner (placed above Mobile Pass promotion) */
+/* Creator Pass Home Promo Banner (placed above Home heading on web, above Mobile Pass on native) */
 .creator-pass-home-banner {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
   width: 100%;
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 13px 16px;
-  margin-bottom: 10px;
+  gap: 14px;
+  padding: 15px 18px;
+  margin-bottom: 12px;
   border-radius: 16px;
-  background: linear-gradient(135deg, rgba(251, 191, 36, 0.18), rgba(210, 182, 255, 0.14));
-  border: 1px solid rgba(251, 191, 36, 0.38);
+  background: linear-gradient(135deg, #1b112c 0%, #24163a 60%, #2a183b 100%);
+  border: 1px solid rgba(252, 211, 77, 0.36);
+  box-shadow: 0 12px 30px rgba(8, 4, 18, 0.42);
   color: #fff;
   text-decoration: none;
   text-align: start;
   cursor: pointer;
 }
 
-.creator-pass-home-banner > div {
+.creator-pass-home-banner:hover {
+  border-color: rgba(252, 211, 77, 0.62);
+  transform: translateY(-1px);
+  box-shadow: 0 16px 36px rgba(10, 5, 22, 0.54), 0 0 0 1px rgba(252, 211, 77, 0.16);
+}
+
+.creator-pass-web-banner {
+  min-height: 104px;
+  padding: 18px 24px;
+  margin-bottom: 24px;
+  gap: 18px;
+  border-radius: 18px;
+}
+
+.creator-pass-banner-bg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: right center;
+  opacity: 0.9;
+  pointer-events: none;
+  z-index: -2;
+}
+
+.creator-pass-banner-scrim {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    90deg,
+    rgba(16, 10, 28, 0.94) 0%,
+    rgba(20, 12, 34, 0.86) 44%,
+    rgba(22, 13, 37, 0.44) 74%,
+    rgba(22, 13, 37, 0.24) 100%
+  );
+  pointer-events: none;
+  z-index: -1;
+}
+
+.creator-pass-home-copy {
   flex: 1;
   min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 3px;
+}
+
+.creator-pass-home-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 1.4px;
+  text-transform: uppercase;
+  color: #fcd34d;
 }
 
 .creator-pass-home-banner strong {
-  font-size: 14px;
+  font-size: 16px;
   font-weight: 800;
-  color: #fff6db;
+  line-height: 1.3;
+  color: #fff8e6;
+  text-shadow: 0 1px 10px rgba(0, 0, 0, 0.45);
 }
 
 .creator-pass-home-banner small {
-  font-size: 12px;
-  line-height: 1.45;
-  color: #e9dec7;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: #e6d9f3;
+  max-width: 58ch;
 }
 
 .creator-pass-home-icon {
-  width: 38px;
-  height: 38px;
+  width: 44px;
+  height: 44px;
   border-radius: 12px;
+  overflow: hidden;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
+  background: #140d22;
+  border: 1px solid rgba(252, 211, 77, 0.45);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.42);
+}
+
+.creator-pass-web-banner .creator-pass-home-icon {
+  width: 56px;
+  height: 56px;
+  border-radius: 15px;
+}
+
+.creator-pass-home-icon > img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.creator-pass-home-cta {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+  padding: 10px 16px;
+  border-radius: 999px;
   background: linear-gradient(135deg, #fcd34d, #f59e0b);
-  color: #261404;
+  color: #231204;
+  font-size: 12px;
+  font-weight: 800;
+  white-space: nowrap;
+  box-shadow: 0 6px 18px rgba(245, 158, 11, 0.28);
+}
+
+.creator-pass-home-arrow {
+  flex-shrink: 0;
+  color: #fcd34d;
+}
+
+@media (max-width: 640px) {
+  .creator-pass-web-banner {
+    min-height: 0;
+    padding: 14px 14px;
+    margin-bottom: 14px;
+    gap: 12px;
+    flex-wrap: wrap;
+    border-radius: 16px;
+  }
+
+  .creator-pass-web-banner .creator-pass-home-icon {
+    width: 46px;
+    height: 46px;
+    border-radius: 12px;
+  }
+
+  .creator-pass-home-banner strong {
+    font-size: 14px;
+  }
+
+  .creator-pass-home-banner small {
+    font-size: 12px;
+  }
+
+  .creator-pass-banner-scrim {
+    background: linear-gradient(
+      90deg,
+      rgba(16, 10, 28, 0.94) 0%,
+      rgba(20, 12, 34, 0.84) 65%,
+      rgba(22, 13, 37, 0.62) 100%
+    );
+  }
+
+  .creator-pass-home-cta {
+    margin-inline-start: auto;
+    padding: 8px 13px;
+    font-size: 11.5px;
+  }
 }
 
 /* Shop Corner (Balance + Mobile Pass + Wallet Funding Packages) */
@@ -876,15 +1009,24 @@
 }
 
 .shop-creator-icon {
-  width: 42px;
-  height: 42px;
+  width: 46px;
+  height: 46px;
   border-radius: 12px;
+  overflow: hidden;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  background: linear-gradient(135deg, #fcd34d, #f59e0b);
-  color: #261404;
+  background: #140d22;
+  border: 1px solid rgba(252, 211, 77, 0.45);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.42);
+}
+
+.shop-creator-icon > img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
 }
 
 .shop-creator-copy {
