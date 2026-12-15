@@ -23,33 +23,78 @@
   }
 
   .mobile-nav {
-    background: rgba(20, 13, 34, 0.94);
-    backdrop-filter: blur(22px);
-    -webkit-backdrop-filter: blur(22px);
+    background: rgba(18, 11, 31, 0.95);
+    backdrop-filter: blur(24px);
+    -webkit-backdrop-filter: blur(24px);
     border-top: 1px solid rgba(210, 182, 255, 0.16);
-    box-shadow: 0 -10px 30px rgba(0, 0, 0, 0.45);
+    box-shadow: 0 -10px 30px rgba(0, 0, 0, 0.48);
     user-select: none;
+    padding: 6px max(8px, env(safe-area-inset-right)) calc(8px + env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left));
   }
 
   .mobile-nav > a {
     position: relative;
     border-radius: 14px;
-    transition: color 0.16s ease, transform 0.12s ease, background 0.16s ease;
+    transition: color 0.16s ease, transform 0.12s ease;
     gap: 4px;
-    padding: 6px 4px;
+    padding: 4px 2px;
+    min-height: 54px;
+    font-weight: 600;
   }
 
   .mobile-nav > a:active {
-    transform: scale(0.94);
+    transform: scale(0.93);
+  }
+
+  /* Material 3 Expressive pill indicator behind active tab icon */
+  .mobile-nav > a svg {
+    width: 22px;
+    height: 22px;
+    padding: 4px 14px;
+    box-sizing: content-box;
+    border-radius: 999px;
+    transition: background 0.18s ease, color 0.18s ease;
   }
 
   .mobile-nav > a.active {
     color: #fff;
-    background: linear-gradient(135deg, rgba(210, 182, 255, 0.22), rgba(237, 172, 215, 0.14));
+    background: transparent;
   }
 
   .mobile-nav > a.active svg {
-    color: #d2b6ff;
+    color: #210e32;
+    background: linear-gradient(135deg, #d7beff, #f0b3dd);
+    box-shadow: 0 4px 12px rgba(210, 182, 255, 0.28);
+  }
+
+  /* Material 3 Bottom Sheet presentation for mobile dialogs */
+  .modal-backdrop {
+    align-items: flex-end;
+    padding: 0;
+    background: rgba(7, 4, 14, 0.72);
+    backdrop-filter: blur(6px);
+    -webkit-backdrop-filter: blur(6px);
+  }
+
+  .modal {
+    width: 100%;
+    max-width: 100%;
+    border-radius: 24px 24px 0 0;
+    border: 1px solid rgba(210, 182, 255, 0.2);
+    border-bottom: 0;
+    padding: 12px 18px calc(22px + env(safe-area-inset-bottom));
+    max-height: min(86dvh, calc(100dvh - 40px - env(safe-area-inset-top)));
+    box-shadow: 0 -16px 40px rgba(0, 0, 0, 0.55);
+  }
+
+  .modal::before {
+    content: '';
+    display: block;
+    width: 38px;
+    height: 4px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.24);
+    margin: 0 auto 12px;
   }
 
   /* Hide bottom tab dock during Watch playback so vertical video gets maximum height */
@@ -104,8 +149,8 @@
     font-weight: 700;
   }
 
-  /* Smooth horizontal swipeable genre chips with proper left/right border gaps */
-  .home-page .genre-bar {
+  /* Smooth horizontal swipeable genre chips with guaranteed left/right border gaps */
+  .app-shell .home-page .genre-bar {
     display: flex;
     align-items: center;
     gap: 8px;
@@ -124,18 +169,25 @@
     -webkit-overflow-scrolling: touch;
   }
 
-  .home-page .genre-bar::-webkit-scrollbar {
+  .app-shell .home-page .genre-bar::-webkit-scrollbar {
     display: none;
   }
 
-  .home-page .genre-bar > button,
-  .home-page .genre-bar > a {
+  .app-shell .home-page .genre-bar > button,
+  .app-shell .home-page .genre-bar > a {
     border-radius: 999px;
-    min-height: 38px;
-    padding: 0 15px;
+    min-height: 40px;
+    padding: 0 16px;
     font-size: 13px;
+    font-weight: 600;
     flex-shrink: 0;
     scroll-snap-align: start;
+    transition: transform 0.12s ease, background 0.16s ease, border-color 0.16s ease;
+  }
+
+  .app-shell .home-page .genre-bar > button:active,
+  .app-shell .home-page .genre-bar > a:active {
+    transform: scale(0.95);
   }
 
   /* Horizontal swipeable Continue Watching rail */
@@ -170,12 +222,34 @@
     gap: 16px 12px;
   }
 
+  .catalog-page .series-card {
+    transition: transform 0.14s ease;
+  }
+
+  .catalog-page .series-card:active {
+    transform: scale(0.97);
+  }
+
   .catalog-page .series-card .poster {
     width: 100%;
     aspect-ratio: 2 / 3;
-    border-radius: 14px;
-    border: 1px solid rgba(255, 255, 255, 0.1);
-    box-shadow: 0 8px 20px rgba(0, 0, 0, 0.32);
+    border-radius: 15px;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    box-shadow: 0 8px 22px rgba(0, 0, 0, 0.36);
+  }
+
+  .catalog-page .series-card .poster::after {
+    content: '';
+    position: absolute;
+    inset: auto 0 0 0;
+    height: 44%;
+    background: linear-gradient(180deg, transparent 0%, rgba(14, 9, 25, 0.82) 100%);
+    pointer-events: none;
+    z-index: 1;
+  }
+
+  .catalog-page .series-card .poster-episodes {
+    z-index: 2;
   }
 
   .catalog-page .series-card .poster > img.cover-artwork-image {
@@ -185,15 +259,27 @@
     object-position: center 20%;
   }
 
+  /* Keep mobile toasts cleanly below the sticky app top bar */
+  .toast-stack {
+    top: calc(64px + env(safe-area-inset-top));
+    inset-inline: 14px;
+    max-width: calc(100vw - 28px);
+  }
+
   .catalog-page .series-card .poster-save {
-    width: 36px;
-    height: 36px;
+    width: 34px;
+    height: 34px;
     border-radius: 999px;
+    background: rgba(18, 11, 31, 0.78);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    border: 1px solid rgba(255, 255, 255, 0.22);
+    z-index: 3;
   }
 
   .catalog-page .series-card .poster-save svg {
-    width: 17px;
-    height: 17px;
+    width: 16px;
+    height: 16px;
   }
 
   .catalog-page .series-card-info {
@@ -534,19 +620,38 @@
 }
 
 /* Native Auth Gate (full-focus login/register on every app launch) */
+.app-shell.native-auth-gate {
+  background: radial-gradient(circle at 50% 0%, rgba(173, 122, 255, 0.22), transparent 52%), #110a1e;
+}
+
 .app-shell.native-auth-gate .main-content {
-  padding-bottom: calc(24px + env(safe-area-inset-bottom));
+  padding-bottom: calc(28px + env(safe-area-inset-bottom));
 }
 
 .app-shell.native-auth-gate .auth-page {
   grid-template-columns: 1fr;
-  padding: 12px 14px 32px;
+  padding: 16px 14px 36px;
 }
 
 .app-shell.native-auth-gate .auth-form-panel {
   max-width: 100%;
-  padding: 20px 18px;
-  border-radius: 18px;
+  padding: 24px 20px;
+  border-radius: 22px;
+  background: rgba(25, 16, 42, 0.92);
+  border: 1px solid rgba(210, 182, 255, 0.22);
+  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.45);
+}
+
+.app-shell.native-auth-gate .button.google-button {
+  min-height: 48px;
+  border-radius: 13px;
+  font-weight: 700;
+}
+
+.app-shell.native-auth-gate .auth-submit {
+  min-height: 48px;
+  border-radius: 13px;
+  font-weight: 700;
 }
 
 /* Creator Pass Home Promo Banner (placed above Home heading on web, above Mobile Pass on native) */

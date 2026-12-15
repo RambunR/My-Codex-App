@@ -1,7 +1,7 @@
 {
-  "en-US": "LingYingDrama v1.2.4:\n• New Shop Corner showing your wallet balance, HK$88/mo Mobile Pass, and US$25 / US$50 / US$100 Google Play wallet top-up packages (10% app payment fee clearly disclosed)\n• Fixed Google Sign-In via Chrome Custom Tabs + required sign-in/register on every app launch\n• Redesigned full-bleed mobile hero cover, edge-to-edge thumbnails, smooth vertical scrolling, spaced genre chips, and Creator Pass web studio promo",
-  "zh-TW": "靈映（LingYingDrama v1.2.4）：\n• 全新「商店」分頁：一次查看錢包餘額、HK$88/月手機通行證與 US$25 / US$50 / US$100 儲值點數包（清楚標示 10% App 付款手續費）\n• 修正 Google 登入流程（使用系統瀏覽器安全驗證）並要求每次開啟 App 登入或註冊\n• 全面優化首頁全幅海報封面、縮圖比例、順暢上下捲動、分類按鈕邊距與創作者通行證推廣",
-  "zh-CN": "灵映（LingYingDrama v1.2.4）：\n• 全新「商店」分页：一站查看钱包余额、HK$88/月手机通行证与 US$25 / US$50 / US$100 充值点数包（明确标注 10% App 付款手续费）\n• 修复 Google 登录流程（使用系统浏览器安全验证）并要求每次打开 App 登录或注册\n• 全面优化首页全幅海报封面、缩略图比例、顺畅上下滚动、分类按钮边距与创作者通行证推广",
-  "ja-JP": "LingYingDrama v1.2.4:\n• 新設「ショップ」タブ：残高、月額HK$88モバイルパス、US$25/US$50/US$100チャージパック（10%アプリ決済手数料を明記）をまとめて表示\n• Google ログインを安全に修正し、アプリ起動ごとのログイン／登録に対応\n• ホームのフルブリードカバー、サムネイル比率、縦スクロール、ジャンル余白、クリエイターパス案内を刷新",
-  "ko-KR": "LingYingDrama v1.2.4:\n• 신규 '스토어' 탭: 지갑 잔액, 월 HK$88 모바일 패스, US$25/US$50/US$100 충전 패키지(앱 결제 수수료 10% 명시) 한눈에 확인\n• Google 로그인 오류 수정 및 앱 실행 시 로그인/회원가입 절차 강화\n• 홈 풀블리드 커버, 썸네일 비율, 부드러운 세로 스크롤, 장르 버튼 여백 및 크리에이터 패스 안내 개선"
+  "en-US": "LingYingDrama v1.2.5:\n• Redesigned Android touch-first UI: Material 3 pill bottom dock, bottom-sheet modals, full-bleed spotlight hero with balanced CTA pair, legibility scrims on 2:3 drama cards, and tactile press feedback\n• Updated Creator Pass gold & amethyst icon across Home promo, Shop Corner, and Pass Card\n• Guaranteed edge-gutter spacing on genre chips, smooth vertical scrolling, and polished app-open sign-in card",
+  "zh-TW": "靈映（LingYingDrama v1.2.5）：\n• 全面升級 Android 原生觸控介面：Material 3 膠囊底部導覽列、底部抽屜視窗、全幅電影級首頁封面與對稱按鈕、海報底部清晰漸層與觸控回饋\n• 更新創作者通行證專屬金紫水晶圖示（首頁推廣、商店與通行證卡片）\n• 強化分類按鈕兩側留白、流暢上下捲動與專屬開啟登入卡片",
+  "zh-CN": "灵映（LingYingDrama v1.2.5）：\n• 全面升级 Android 原生触控界面：Material 3 胶囊底部导航栏、底部抽屉弹窗、全幅电影级首页封面与对称按钮、海报底部清晰渐变与触控反馈\n• 更新创作者通行证专属金紫水晶图标（首页推广、商店与通行证卡片）\n• 强化分类按钮两侧留白、流畅上下滚动与专属启动登录卡片",
+  "ja-JP": "LingYingDrama v1.2.5：\n• Android タッチ最適化 UI を刷新：Material 3 ピル型ボトムバー、ボトムシートモーダル、フルブリードヒーローと整列ボタン、2:3 ポスター下部グラデーションを追加\n• クリエイターパスの新アイコンをホーム・ショップ・パスカードに反映\n• ジャンルバー余白・縦スクロール・起動時サインイン画面をさらに洗練",
+  "ko-KR": "LingYingDrama v1.2.5:\n• Android 터치 최적화 UI 전면 개선: Material 3 필 하단 탭 바, 바텀 시트 모달, 풀블리드 히어로와 균형 잡힌 버튼, 2:3 포스터 하단 가독성 그라데이션 적용\n• 홈 프로모션, 스토어, 패스 카드에 새 크리에이터 패스 아이콘 반영\n• 장르 버튼 여백, 부드러운 세로 스크롤 및 앱 실행 로그인 카드 개선"
 }

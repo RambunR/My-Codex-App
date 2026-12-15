@@ -48,7 +48,7 @@
 [dir=rtl] .watch-page .player-controls>.button>svg{transform:scaleX(-1)}
 
 /* Gates and end cards live inside the same fullscreen player as the video. */
-.watch-player-shell>.watch-gate-poster{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;opacity:.3;pointer-events:none}
+.watch-player-shell>.watch-gate-poster{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center 20%;opacity:.34;pointer-events:none}
 .watch-player-shell>.player-lock{z-index:2;gap:10px;overflow-y:auto;overscroll-behavior:contain}
 .watch-player-shell>.player-lock p{margin-bottom:10px}
 .watch-player-shell>.player-lock .button{white-space:normal;max-width:100%;min-height:44px}
