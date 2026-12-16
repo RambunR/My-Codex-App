@@ -7,13 +7,13 @@
 
 ---
 
-## Current Platform Sync Status (as of `2026-12-17 01:17 +08:00`)
+## Current Platform Sync Status (as of `2026-12-17 01:51 +08:00`)
 
 | Platform | Current Version | Last Updated (`+08:00`) | Status |
 |---|---|---|---|
-| **iOS App (`mobile/ios`)** | `1.2.5` (`CURRENT_PROJECT_VERSION = 11`) | `2026-12-17 01:17:00 +08:00` | Up to date with `main` (persistent iOS login enabled; built & verified on iPhone 17 Pro Max Simulator) |
-| **Android App (`mobile/android`)** | `1.2.5` (`versionCode 11`) | `2026-12-16 00:42:42 +08:00` | **Needs `git pull` + `npm run build` + `npx cap sync android` for new Mobile Pass icon & shared UI updates** |
-| **Website / API (`lingyingdrama.com`)** | `1.2.5` web bundle (`08b8a36`) | `2026-12-16 23:24:35 +08:00` | **Optional deploy** to publish `/images/mobile-pass-icon.png` & `/downloads/lingying-mobile-pass-icon.png` + shared Shop/CSS polish |
+| **iOS App (`mobile/ios`)** | `1.2.5` (`CURRENT_PROJECT_VERSION = 11`) | `2026-12-17 01:51:00 +08:00` | Up to date with `main` (native Apple OAuth `mobile=1` handoff, persistent iOS login, StoreKit 2 Shop, Mobile Pass icon) |
+| **Android App (`mobile/android`)** | `1.2.5` (`versionCode 11`) | `2026-12-16 00:42:42 +08:00` | **Needs `git pull` + `npm run build` + `npx cap sync android` for Mobile Pass icon, native Apple OAuth `mobile=1`, & shared UI updates** |
+| **Website / API (`lingyingdrama.com`)** | `1.2.5` web bundle · CF Worker `f243ba2e-3897-44df-9ed0-8a1ce9029d75` | `2026-12-17 01:50:59 +08:00` | **Live in production** (Apple mobile OAuth handoff + Mobile Pass icon live) |
 
 ---
 
@@ -29,15 +29,22 @@ After running `git pull origin main`:
    - **Home Mobile Pass banner** (`src/pages/Catalog.tsx`), **Shop Corner Mobile Pass card** (`src/pages/Shop.tsx`), and **Mobile Pass hero** (`src/pages/MobilePass.tsx`) now display `/images/mobile-pass-icon.png`.
    - **Android billing & Creator Pass flows remain untouched:** All `isIOSApp()` guards (`AppleBilling`, hidden `<GooglePlayWalletPackages />`, hidden external `lingyingdrama.com/studio` links) only affect iOS. Android keeps `getPlayBilling()`, `<GooglePlayWalletPackages />`, and the Android Creator Pass banners unchanged.
    - **Touch targets & safe areas (`src/native-app.css`):** `.genre-bar > button, a` and `.poster-save` are now `44px` minimum height/size (meeting both Material 3 / Apple HIG accessibility guidelines and `AGENTS.md`), horizontal rails use `env(safe-area-inset-left/right)` padding, and `:active` scale transforms respect `@media (prefers-reduced-motion: reduce)`.
-3. **Optional Website Redeploy (Cloudflare Workers):**
-   - Run `npm run deploy:cloudflare` when ready to make `https://lingyingdrama.com/downloads/lingying-mobile-pass-icon.png` and the updated `/shop` + `/mobile-pass` icon live on production.
-4. **Follow-up Shared Auth Item (Sign in with Apple on Native):**
-   - Verified `lingying://auth-callback` works cleanly for Google OAuth (`server/google.ts` + `src/context.tsx` + `Info.plist` + `AppDelegate.swift`).
-   - Note: `server/apple.ts` does not yet have the `mobile=1` → `lingying://auth-callback` handoff like `server/google.ts` (even though `Continue with Apple` is shown on the native sign-in screen). Coordinate before adding native Apple OAuth deep-link exchange.
+3. **Production Website Already Deployed (Cloudflare Workers):**
+   - Deployed `f243ba2e-3897-44df-9ed0-8a1ce9029d75` on `2026-12-17 01:50:59 +08:00` (`wrangler deploy --keep-vars`) — `https://lingyingdrama.com/downloads/lingying-mobile-pass-icon.png`, `/images/mobile-pass-icon.png`, and `GET /api/auth/apple/start?mobile=1` → `lingying://auth-callback` are live.
+4. **Native Sign in with Apple Handoff (`mobile=1` → `lingying://auth-callback`):**
+   - Implemented in `server/apple.ts`, `server/google.ts`, and `src/pages/Account.tsx` (tested in `tests/apple-auth.test.ts` and verified across all 40 Cloudflare smoke checks). Both Google and Apple OAuth now return one-time exchange codes to the native app and close the external browser automatically.
 
 ---
 
 ## Chronological iOS & Shared UI Update Log
+
+### `2026-12-17 01:51:00 +08:00` — Live Production Deploy (`f243ba2e-3897-44df-9ed0-8a1ce9029d75`) & Native Apple OAuth Handoff
+- **Targets:** Website / API (`https://lingyingdrama.com`) + iOS App (`1.2.5`, build `11`) + Shared Mobile UI
+- **Cloudflare Worker Version ID:** `f243ba2e-3897-44df-9ed0-8a1ce9029d75` (`wrangler deploy --keep-vars`)
+- **Key Changes:**
+  - Wired `mobile=1` → one-time `mobile_oauth_codes` → `lingying://auth-callback` handoff (both success and error paths) into `server/apple.ts` (reusing `sendMobileAppHandoff` exported from `server/google.ts`) and updated `appleUrl` in `src/pages/Account.tsx` so Sign in with Apple closes `SFSafariViewController` / Custom Tab and signs directly into the native app instead of leaving the user on the website.
+  - Added mobile Apple OAuth unit test coverage in `tests/apple-auth.test.ts` (14/14 Apple + Mobile billing tests passed) and verified all 40 Cloudflare local integration smoke checks (`npm run test:cloudflare`).
+  - Deployed to Cloudflare production (also publishing `/images/mobile-pass-icon.png` and `/downloads/lingying-mobile-pass-icon.png`), synced iOS (`cap sync ios`), and relaunched on iPhone 17 Pro Max Simulator.
 
 ### `v1.2.5` (`build 11`) — `2026-12-17 01:17:00 +08:00` · Persistent iOS Login (`localStorage`)
 - **Targets:** iOS App (`isIOSApp()` in `src/native.ts`; Android `sessionStorage` behavior unchanged)

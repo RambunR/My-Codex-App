@@ -41,10 +41,10 @@ function redirectUri(){
   assert(!config.production||origin.protocol==='https:',503,'GOOGLE_UNAVAILABLE','Google sign-in requires an HTTPS application URL.');
   return origin.origin+'/api/auth/google/callback';
 }
-const MOBILE_NEXT_PREFIX='__mobile__:';
-const MOBILE_CODE_TTL_MS=2*60_000;
+export const MOBILE_NEXT_PREFIX='__mobile__:';
+export const MOBILE_CODE_TTL_MS=2*60_000;
 function escapeHtmlAttr(value:string){return value.replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
-function sendMobileAppHandoff(res:Response,deepLink:string){
+export function sendMobileAppHandoff(res:Response,deepLink:string){
   const escaped=escapeHtmlAttr(deepLink);
   res.status(200);
   res.setHeader('Content-Type','text/html; charset=utf-8');

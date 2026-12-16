@@ -9,6 +9,7 @@ import {assert} from './errors.js';
 import {createSession,destroySession,rateLimit,requireAuth,verifyPassword} from './auth.js';
 import {emailVerificationState,markEmailVerified} from './email-auth.js';
 import {mailEnabled} from './mail.js';
+import {MOBILE_CODE_TTL_MS,MOBILE_NEXT_PREFIX,sendMobileAppHandoff} from './google.js';
 import {LANGUAGES} from '../shared/config.js';
 
 const COOKIE='drama_apple';
@@ -68,13 +69,14 @@ function redirectUri(){
   assert(origin.protocol==='https:',503,'APPLE_UNAVAILABLE','Apple sign-in requires an HTTPS application URL.');
   return origin.origin+'/api/auth/apple/callback';
 }
-function start(req:Request,res:Response,intent:'signin'|'link',next:unknown,locale:unknown){
+function start(req:Request,res:Response,intent:'signin'|'link',next:unknown,locale:unknown,mobile=false){
   requireApple();const uri=redirectUri();
   const state=crypto.randomBytes(32).toString('hex');const browser=crypto.randomBytes(32).toString('hex');const nonce=crypto.randomBytes(32).toString('base64url');
   const fingerprint=sessionHash(req);
   if(intent==='link')assert(fingerprint&&req.user,401,'AUTH_REQUIRED','Sign in again before connecting Apple.');
   const language=typeof locale==='string'&&LANGUAGES.some(l=>l.code===locale)?locale:'en';
-  const destination=intent==='link'?'/account':safeNext(next);
+  const safeDest=intent==='link'?'/account':safeNext(next);
+  const destination=mobile&&intent==='signin'?MOBILE_NEXT_PREFIX+safeDest:safeDest;
   run('DELETE FROM apple_oauth_attempts WHERE expires_at<?',Date.now());
   run('INSERT INTO apple_oauth_attempts (state_hash,browser_hash,nonce,next_path,language,intent,user_id,session_hash,expires_at) VALUES (?,?,?,?,?,?,?,?,?)',digest(state),digest(browser),nonce,destination,language,intent,req.user?.id||null,fingerprint,Date.now()+TTL);
   res.cookie(COOKIE,browser,{...cookieOptions(),maxAge:TTL});res.setHeader('Referrer-Policy','no-referrer');
@@ -158,7 +160,7 @@ function connect(attempt:Attempt,identity:{subject:string;email:string;name:stri
   });
 }
 export function registerAppleAuth(app:Express){
-  app.get('/api/auth/apple/start',rateLimit('apple-start',30,15*60_000),(req,res)=>{res.redirect(302,start(req,res,'signin',req.query.next,req.query.language));});
+  app.get('/api/auth/apple/start',rateLimit('apple-start',30,15*60_000),(req,res)=>{res.redirect(302,start(req,res,'signin',req.query.next,req.query.language,req.query.mobile==='1'));});
   app.post('/api/auth/apple/link',requireAuth,rateLimit('apple-link',10,15*60_000),async(req,res)=>{
     requireApple();const body=z.object({password:z.string().min(1).max(128),language:z.string().optional()}).parse(req.body);
     const user=one('SELECT password_hash FROM users WHERE id=?',req.user!.id)!;
@@ -179,9 +181,23 @@ export function registerAppleAuth(app:Express){
       const uid=connect(attempt,identity);
       diagnostic.stage='session_create';
       destroySession(req,res,false);if(attempt.session_hash)run('DELETE FROM sessions WHERE token_hash=?',attempt.session_hash);
+      if(attempt.next_path.startsWith(MOBILE_NEXT_PREFIX)){
+        const mobileDest=safeNext(attempt.next_path.slice(MOBILE_NEXT_PREFIX.length));
+        const exchangeCode=crypto.randomBytes(32).toString('hex');
+        run('DELETE FROM mobile_oauth_codes WHERE expires_at<?',Date.now());
+        run('INSERT INTO mobile_oauth_codes (code_hash,user_id,next_path,expires_at) VALUES (?,?,?,?)',digest(exchangeCode),uid,mobileDest,Date.now()+MOBILE_CODE_TTL_MS);
+        const q=new URLSearchParams({code:exchangeCode,next:mobileDest});
+        sendMobileAppHandoff(res,`lingying://auth-callback?${q.toString()}`);
+        return;
+      }
       createSession(res,uid);res.redirect(303,publicRedirect(attempt.intent==='link'?'/account?apple=linked':attempt.next_path));
     }catch(error){
       const failure=error instanceof FlowError?error.code:'apple_failed';reportFailure(diagnostic,failure,error);
+      if(attempt?.next_path?.startsWith(MOBILE_NEXT_PREFIX)){
+        const q=new URLSearchParams({error:failure});
+        sendMobileAppHandoff(res,`lingying://auth-callback?${q.toString()}`);
+        return;
+      }
       const query=new URLSearchParams({error:failure});
       if(attempt?.intent==='link')res.redirect(303,publicRedirect('/account?'+query));
       else{query.set('next',attempt?.next_path||'/');res.redirect(303,publicRedirect('/auth?'+query));}

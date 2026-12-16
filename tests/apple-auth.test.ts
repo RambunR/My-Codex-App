@@ -222,3 +222,34 @@ test('Apple failure diagnostics distinguish private keys, upstream rejection and
     assert.equal(totalUsers(),before);
   }finally{console.error=originalError;}
 });
+
+test('mobile Apple sign-in returns a one-time lingying://auth-callback code and exchanges cleanly',async()=>{
+  const startRes=await request('/api/auth/apple/start?'+new URLSearchParams({next:'/shop',language:'en',mobile:'1'}));
+  assert.equal(startRes.status,302);
+  const attempt=parseAttempt(startRes,startRes.headers.get('location')!);
+  const email=randomUUID()+'@privaterelay.appleid.com';
+  const cbRes=await callback(attempt,{claims:{email},user:JSON.stringify({name:{firstName:'Mobile',lastName:'Viewer'}})});
+  assert.equal(cbRes.status,200);
+  assert.equal(cookie(cbRes,'drama_session'),'','Mobile handoff must not create a web browser session');
+  const html=await cbRes.text();
+  const match=html.match(/lingying:\/\/auth-callback\?([^"'<\s]+)/);
+  assert.ok(match,'Mobile handoff HTML must contain lingying://auth-callback deep link');
+  const deepParams=new URLSearchParams(match[1].replace(/&amp;/g,'&'));
+  const code=deepParams.get('code')||'';
+  assert.match(code,/^[a-f0-9]{64}$/);
+  assert.equal(deepParams.get('next'),'/shop');
+
+  const exchanged=await json('/api/auth/mobile-exchange',{code},'',200);
+  assert.equal(exchanged.data.ok,true);
+  assert.match(exchanged.data.session_token,/^[a-f0-9]{64}$/);
+  assert.equal(exchanged.data.user.email,email);
+  assert.equal(exchanged.data.next,'/shop');
+  await json('/api/auth/mobile-exchange',{code},'',401);
+
+  const cancelStart=await request('/api/auth/apple/start?'+new URLSearchParams({next:'/',language:'en',mobile:'1'}));
+  const cancelAttempt=parseAttempt(cancelStart,cancelStart.headers.get('location')!);
+  const cancelRes=await callback(cancelAttempt,{error:'user_cancelled_authorize'});
+  assert.equal(cancelRes.status,200);
+  const cancelHtml=await cancelRes.text();
+  assert.match(cancelHtml,/lingying:\/\/auth-callback\?error=apple_cancelled/);
+});

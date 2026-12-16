@@ -7,13 +7,13 @@
 
 ---
 
-## Current Platform Sync Status (as of `2026-12-17 01:17 +08:00`)
+## Current Platform Sync Status (as of `2026-12-17 01:51 +08:00`)
 
 | Platform | Current Version | Build / Deploy Ref | Last Updated (`+08:00`) | Status |
 |---|---|---|---|---|
-| **Website / API (`lingyingdrama.com`)** | `1.2.5` web bundle | Commit `08b8a36` · CF Worker `09de16ab-a061-440f-8033-5d010c9c01a1` | `2026-12-16 23:24:35 +08:00` | Live in production (redeploy optional for new Mobile Pass icon) |
-| **Android App (`mobile/android`)** | `1.2.5` (`versionCode 11`) | Commit `08b8a36` | `2026-12-16 00:42:42 +08:00` | See [ANDROID_AGENT_UPDATE_NOTES.md](./ANDROID_AGENT_UPDATE_NOTES.md) to sync new Mobile Pass icon & shared UI updates |
-| **iOS App (`mobile/ios`)** | `1.2.5` (`CURRENT_PROJECT_VERSION = 11`) | Pushed to `origin/main` | `2026-12-17 01:17:00 +08:00` | **Up to date with `main` (persistent iOS login, StoreKit 2 Shop, Guideline 3.1.1/3.1.2, Creator Pass & Mobile Pass icons, iOS HIG polish)** |
+| **Website / API (`lingyingdrama.com`)** | `1.2.5` web bundle | CF Worker `f243ba2e-3897-44df-9ed0-8a1ce9029d75` | `2026-12-17 01:50:59 +08:00` | Live in production (Apple mobile OAuth handoff + Mobile Pass icon live) |
+| **Android App (`mobile/android`)** | `1.2.5` (`versionCode 11`) | Commit `08b8a36` | `2026-12-16 00:42:42 +08:00` | See [ANDROID_AGENT_UPDATE_NOTES.md](./ANDROID_AGENT_UPDATE_NOTES.md) to sync Mobile Pass icon, Apple OAuth `mobile=1`, & shared UI updates |
+| **iOS App (`mobile/ios`)** | `1.2.5` (`CURRENT_PROJECT_VERSION = 11`) | Pushed to `origin/main` | `2026-12-17 01:51:00 +08:00` | **Up to date with `main` (native Apple OAuth handoff, persistent iOS login, StoreKit 2 Shop, Guideline 3.1.1/3.1.2, Creator Pass & Mobile Pass icons, iOS HIG polish)** |
 
 ---
 
@@ -37,6 +37,11 @@
 ---
 
 ## Chronological Version & Timestamped Update Log
+
+### `2026-12-17 01:51:00 +08:00` — Live Production Deploy (`f243ba2e-3897-44df-9ed0-8a1ce9029d75`) & Native Apple OAuth Handoff
+- **Targets:** Website / API (`https://lingyingdrama.com`) + iOS App (`1.2.5`, build `11`) + Shared Mobile UI
+- **Cloudflare Worker Version ID:** `f243ba2e-3897-44df-9ed0-8a1ce9029d75`
+- **Summary:** Added `mobile=1` → `lingying://auth-callback` one-time exchange handoff to `server/apple.ts` and `src/pages/Account.tsx` (tested in `tests/apple-auth.test.ts`, 40/40 Cloudflare smoke checks passed), deployed live to `lingyingdrama.com`, and synced to iOS Simulator.
 
 ### `v1.2.5` (`build 11`) — `2026-12-17 01:17:00 +08:00` · Persistent iOS Login (`localStorage`)
 - **Targets:** iOS App (`isIOSApp()` in `src/native.ts`; Android unchanged)

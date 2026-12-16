@@ -86,7 +86,7 @@ function SignInAuth(){
   const native=isNativeApp();
   const googleUrl=apiUrl('/api/auth/google/start?'+new URLSearchParams({next,language:locale,...(native?{mobile:'1'}:{})}).toString());
   const wechatUrl=apiUrl('/api/auth/wechat/start?'+new URLSearchParams({next,language:locale}).toString());
-  const appleUrl=apiUrl('/api/auth/apple/start?'+new URLSearchParams({next,language:locale}).toString());
+  const appleUrl=apiUrl('/api/auth/apple/start?'+new URLSearchParams({next,language:locale,...(native?{mobile:'1'}:{})}).toString());
   const startExternalOAuth=(url:string)=>(event:React.MouseEvent)=>{
     if(!native)return;
     event.preventDefault();
