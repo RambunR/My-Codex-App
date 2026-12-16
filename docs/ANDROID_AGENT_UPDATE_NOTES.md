@@ -7,11 +7,11 @@
 
 ---
 
-## Current Platform Sync Status (as of `2026-12-17 00:56 +08:00`)
+## Current Platform Sync Status (as of `2026-12-17 01:17 +08:00`)
 
 | Platform | Current Version | Last Updated (`+08:00`) | Status |
 |---|---|---|---|
-| **iOS App (`mobile/ios`)** | `1.2.5` (`CURRENT_PROJECT_VERSION = 11`) | `2026-12-17 00:56:00 +08:00` | Up to date with `main` (built & verified on iPhone 17 Pro Max Simulator) |
+| **iOS App (`mobile/ios`)** | `1.2.5` (`CURRENT_PROJECT_VERSION = 11`) | `2026-12-17 01:17:00 +08:00` | Up to date with `main` (persistent iOS login enabled; built & verified on iPhone 17 Pro Max Simulator) |
 | **Android App (`mobile/android`)** | `1.2.5` (`versionCode 11`) | `2026-12-16 00:42:42 +08:00` | **Needs `git pull` + `npm run build` + `npx cap sync android` for new Mobile Pass icon & shared UI updates** |
 | **Website / API (`lingyingdrama.com`)** | `1.2.5` web bundle (`08b8a36`) | `2026-12-16 23:24:35 +08:00` | **Optional deploy** to publish `/images/mobile-pass-icon.png` & `/downloads/lingying-mobile-pass-icon.png` + shared Shop/CSS polish |
 
@@ -38,6 +38,13 @@ After running `git pull origin main`:
 ---
 
 ## Chronological iOS & Shared UI Update Log
+
+### `v1.2.5` (`build 11`) — `2026-12-17 01:17:00 +08:00` · Persistent iOS Login (`localStorage`)
+- **Targets:** iOS App (`isIOSApp()` in `src/native.ts`; Android `sessionStorage` behavior unchanged)
+- **Key Changes:**
+  - Updated `getNativeToken()` / `setNativeToken()` in `src/native.ts` to persist `lingying-native-session` in `localStorage` on `isIOSApp()` so iOS devices and iPhone Simulator stay signed in across cold launches and Xcode rebuilds until explicit sign-out (`clearNativeToken()`) or server expiry (`/api/auth/me` returning `user: null`).
+  - Left non-iOS native (Android) strictly on `sessionStorage` so Android `v1.2.4` app-open auth behavior is unaffected unless opted in later.
+  - Rebuilt client (`vite build`), synced iOS (`cap sync ios`), rebuilt `App.app`, and relaunched on iPhone 17 Pro Max Simulator.
 
 ### `v1.2.5` (`build 11`) — `2026-12-17 00:56:00 +08:00` · iOS Parity, StoreKit 2 Shop, Guideline 3.1.1/3.1.2 & New Mobile Pass Icon
 - **Targets:** iOS App (`1.2.5`, `CURRENT_PROJECT_VERSION = 11`) + Shared Mobile UI + Shared Brand Icon Assets

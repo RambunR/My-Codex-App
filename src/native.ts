@@ -92,13 +92,23 @@ export function getAppleBilling(): AppleBillingBridge | undefined {
 }
 
 /**
- * Native app session tokens live strictly in sessionStorage so every cold app launch
- * requires signing in or registering again, while keeping the session active during
- * the current app run (including OAuth Custom Tab & Play Billing handoffs).
+ * On iOS, persist the native session token in localStorage so iOS devices and Simulator
+ * remember login across cold launches and rebuilds until explicit sign-out or expiry.
+ * On Android, keep session tokens in sessionStorage per Android v1.2.4 app-open auth.
  */
 export function getNativeToken(): string | null {
   if (!isNativeApp()) return null;
   try {
+    if (isIOSApp()) {
+      const persisted = localStorage.getItem(NATIVE_TOKEN_KEY);
+      if (persisted && /^[a-f0-9]{64}$/.test(persisted)) return persisted;
+      const session = sessionStorage.getItem(NATIVE_TOKEN_KEY);
+      if (session && /^[a-f0-9]{64}$/.test(session)) {
+        localStorage.setItem(NATIVE_TOKEN_KEY, session);
+        return session;
+      }
+      return null;
+    }
     localStorage.removeItem(NATIVE_TOKEN_KEY);
     const token = sessionStorage.getItem(NATIVE_TOKEN_KEY);
     return token && /^[a-f0-9]{64}$/.test(token) ? token : null;
@@ -110,8 +120,19 @@ export function getNativeToken(): string | null {
 export function setNativeToken(token: string | null | undefined): void {
   if (!isNativeApp()) return;
   try {
+    const valid = !!(token && /^[a-f0-9]{64}$/.test(token));
+    if (isIOSApp()) {
+      if (valid) {
+        localStorage.setItem(NATIVE_TOKEN_KEY, token!);
+        sessionStorage.setItem(NATIVE_TOKEN_KEY, token!);
+      } else {
+        localStorage.removeItem(NATIVE_TOKEN_KEY);
+        sessionStorage.removeItem(NATIVE_TOKEN_KEY);
+      }
+      return;
+    }
     localStorage.removeItem(NATIVE_TOKEN_KEY);
-    if (token && /^[a-f0-9]{64}$/.test(token)) sessionStorage.setItem(NATIVE_TOKEN_KEY, token);
+    if (valid) sessionStorage.setItem(NATIVE_TOKEN_KEY, token!);
     else sessionStorage.removeItem(NATIVE_TOKEN_KEY);
   } catch {
     // Ignore storage denial

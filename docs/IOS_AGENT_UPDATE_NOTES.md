@@ -7,13 +7,13 @@
 
 ---
 
-## Current Platform Sync Status (as of `2026-12-17 00:56 +08:00`)
+## Current Platform Sync Status (as of `2026-12-17 01:17 +08:00`)
 
 | Platform | Current Version | Build / Deploy Ref | Last Updated (`+08:00`) | Status |
 |---|---|---|---|---|
 | **Website / API (`lingyingdrama.com`)** | `1.2.5` web bundle | Commit `08b8a36` · CF Worker `09de16ab-a061-440f-8033-5d010c9c01a1` | `2026-12-16 23:24:35 +08:00` | Live in production (redeploy optional for new Mobile Pass icon) |
 | **Android App (`mobile/android`)** | `1.2.5` (`versionCode 11`) | Commit `08b8a36` | `2026-12-16 00:42:42 +08:00` | See [ANDROID_AGENT_UPDATE_NOTES.md](./ANDROID_AGENT_UPDATE_NOTES.md) to sync new Mobile Pass icon & shared UI updates |
-| **iOS App (`mobile/ios`)** | `1.2.5` (`CURRENT_PROJECT_VERSION = 11`) | Pushed to `origin/main` | `2026-12-17 00:56:00 +08:00` | **Up to date with `main` (StoreKit 2 Shop, Guideline 3.1.1/3.1.2, Creator Pass & Mobile Pass icons, iOS HIG polish)** |
+| **iOS App (`mobile/ios`)** | `1.2.5` (`CURRENT_PROJECT_VERSION = 11`) | Pushed to `origin/main` | `2026-12-17 01:17:00 +08:00` | **Up to date with `main` (persistent iOS login, StoreKit 2 Shop, Guideline 3.1.1/3.1.2, Creator Pass & Mobile Pass icons, iOS HIG polish)** |
 
 ---
 
@@ -37,6 +37,10 @@
 ---
 
 ## Chronological Version & Timestamped Update Log
+
+### `v1.2.5` (`build 11`) — `2026-12-17 01:17:00 +08:00` · Persistent iOS Login (`localStorage`)
+- **Targets:** iOS App (`isIOSApp()` in `src/native.ts`; Android unchanged)
+- **Summary:** Persist `lingying-native-session` in `localStorage` on iOS so iOS devices and Simulator remember login across restarts and rebuilds until explicit sign-out or session expiry.
 
 ### `v1.2.5` (`build 11`) — `2026-12-17 00:55:00 +08:00` · iOS Parity, StoreKit 2 Shop & New Mobile Pass Icon
 - **Targets:** iOS App (`1.2.5`, `CURRENT_PROJECT_VERSION = 11`) + Shared Mobile UI (`src/native.ts`, `src/pages/Shop.tsx`, `src/pages/MobilePass.tsx`, `src/pages/Catalog.tsx`, `src/native-app.css`) + Shared Assets (`public/images/mobile-pass-icon.png`, `public/downloads/lingying-mobile-pass-icon.png`)
