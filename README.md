@@ -115,6 +115,7 @@ Owner uploads display **LingYingDrama Offical**. The [Content administration gui
 
 ## Implemented workflows
 
+- **[Cross-Platform Update Notes & iOS Agent Handoff](docs/IOS_AGENT_UPDATE_NOTES.md)**: timestamped version-by-version changelog of website and Android updates with sync instructions for the macOS/iOS agent.
 - **[Free Lucky Draw](docs/LUCKY_DRAW.md)**: one welcome chance per account, animated gift opening, account-bound current/future series access, saved results/timestamps and administrator prize-pool/extra-chance management at `/admin?tab=lucky-draw`. The production pool starts empty until explicitly selected.
 - **[iPhone Safari playback](docs/SAFARI_PLAYBACK.md)**: guarded delivery correction for the reproduced H.264 clock/level defect, with original uploads, pictures, audio, timestamps and paid access preserved. `npm run test:safari` exercises actual WebKit decoding, seeking and phone navigation; physical iPhone confirmation remains separate.
 

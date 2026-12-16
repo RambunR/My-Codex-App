@@ -1,0 +1,128 @@
+# LingYing Cross-Platform Update Notes (iOS Agent Handoff)
+
+> **Audience:** macOS / Xcode agent maintaining `mobile/ios/` for **LingYingDrama** (`com.hknovaxrproduction.lingying`).
+> **Purpose:** Timestamped, version-by-version record of every **Website / Backend** and **Android App** update pushed to GitHub `main`, plus exact sync actions required to keep the iOS app in parity and App Store compliant.
+> **Timezone:** Hong Kong Time (`UTC+8` / `+08:00`).
+
+---
+
+## Current Platform Sync Status (as of `2026-12-16 23:37 +08:00`)
+
+| Platform | Current Version | Build / Deploy Ref | Last Updated (`+08:00`) | Status |
+|---|---|---|---|---|
+| **Website / API (`lingyingdrama.com`)** | `1.2.5` web bundle | Commit `08b8a36` · CF Worker `09de16ab-a061-440f-8033-5d010c9c01a1` | `2026-12-16 23:24:35 +08:00` | Live in production |
+| **Android App (`mobile/android`)** | `1.2.5` (`versionCode 11`) | Commit `08b8a36` | `2026-12-16 00:42:42 +08:00` | Up to date with `main` |
+| **iOS App (`mobile/ios`)** | `1.2.3` (`CURRENT_PROJECT_VERSION = 9`) | Commit `7e04c83` (merged `9a7f710`) | `2026-12-14 22:37:22 +08:00` | **Needs sync for `v1.2.4` → `v1.2.5` (3 commits behind)** |
+
+---
+
+## Action Checklist for the iOS Agent (Catch Up `v1.2.3` → `v1.2.5`)
+
+After running `git pull origin main`, complete these items in `mobile/ios` and shared native UI:
+
+1. **Wire `AppleBilling` (StoreKit 2) into the new `/shop` page (`src/pages/Shop.tsx`):**
+   - Added in Android `v1.2.4` (`82cb677`). Currently `src/pages/Shop.tsx` only calls `getPlayBilling()` (`/api/mobile-subscription/google-play/verify`) and renders `<GooglePlayWalletPackages />`.
+   - **Required for iOS:**
+     - On `isIOSApp()`, route Mobile Pass subscribe & restore buttons in `Shop.tsx` to `AppleBilling` (`AppleBillingPlugin.swift` → `/api/mobile-subscription/apple/verify`), matching `MobilePass.tsx`.
+     - For consumable wallet top-ups on iOS, either add StoreKit 2 consumable purchase support to `AppleBillingPlugin.swift` + an Apple consumable verification endpoint (configured in App Store Connect), or hide `<GooglePlayWalletPackages />` on `isIOSApp()` until Apple consumable IAPs are ready.
+     - **App Store Guideline 3.1.1 compliance check:** Hide/remove external web payment CTAs (`openExternalUrl('https://lingyingdrama.com/studio')`) inside `Shop.tsx` and the native Home Creator Pass banner (`src/pages/Catalog.tsx`) when `isIOSApp()` is true, so App Review does not reject the build for steering digital creator purchases to external web checkout.
+2. **Verify App-Open Auth Gate & Native Google OAuth on iOS (`82cb677`):**
+   - `v1.2.4` introduced an app-open authentication gate and native Google OAuth deep-link callback (`lingying://auth/callback`, handled in `src/native.ts` + `server/google.ts`).
+   - Confirm `mobile/ios/App/App/Info.plist` URL scheme (`lingying`) and `AppDelegate.swift` forward incoming URLs to Capacitor `appUrlOpen`, and verify Sign in with Apple / Google / Email flows end-to-end on iOS Simulator / physical iPhone.
+3. **Sync New Creator Pass Assets (`e560b0d`):**
+   - Run `npm run build` and `cd mobile && npx cap sync ios` so `public/images/creator-pass-icon.png` (`1024×1024`) and `public/images/creator-pass-banner.jpg` (`1344×756`) are bundled into `mobile/ios/App/App/public/`.
+   - Note: On the website (`!isNativeApp()`), the Creator Pass banner now sits above `.home-heading`; `DramioPassIcon` (Studio & Account cards) also uses `/images/creator-pass-icon.png`.
+4. **Review `v1.2.5` Mobile UI Polish on iPhone Safe Areas (`08b8a36`):**
+   - `08b8a36` updated `src/native-app.css`, `src/home-hero.css`, and `src/watch-mobile.css` (docked bottom nav, bottom sheets, spotlight hero, watch layout).
+   - Verify bottom tab bar spacing, notch/Dynamic Island `env(safe-area-inset-top)` & `env(safe-area-inset-bottom)`, and fullscreen vertical video controls on iOS Safari WebView.
+5. **Bump iOS Version & Build Number:**
+   - Update `mobile/ios/App/App.xcodeproj/project.pbxproj` from `MARKETING_VERSION = 1.2.3` / `CURRENT_PROJECT_VERSION = 9` to **`MARKETING_VERSION = 1.2.5`** / **`CURRENT_PROJECT_VERSION = 11`** (matching Android `1.2.5` / `code 11`), sync release notes, archive in Xcode, and test via TestFlight.
+
+---
+
+## Chronological Version & Timestamped Update Log
+
+### `2026-12-16 23:24:35 +08:00` — Live Website Production Deployment (`08b8a36`)
+- **Targets:** Website & API (`https://lingyingdrama.com`)
+- **Cloudflare Worker Version ID:** `09de16ab-a061-440f-8033-5d010c9c01a1` (`wrangler deploy --keep-vars`)
+- **Changes Live:**
+  - Verified all 40 Cloudflare local integration smoke checks (`npm run test:cloudflare`).
+  - Deployed `08b8a36` (including Creator Pass banner above Home heading, new Creator Pass icon/banner artwork, downloadable icon at `https://lingyingdrama.com/downloads/lingying-creator-pass-icon.png`, and `v1.2.5` mobile web CSS updates).
+
+### `v1.2.5` (`versionCode 11`) — `2026-12-16 00:42:42 +08:00` · Commit `08b8a36`
+- **Targets:** Android App (`v1.2.5`, `code 11`) + Shared Mobile Web CSS
+- **Summary:** `feat(android-ui): apply android-app-ui-design polish (M3 dock, bottom sheets, spotlight hero, v1.2.5)`
+- **Key Changes:**
+  - Upgraded mobile bottom navigation dock, modal/bottom-sheet styling, spotlight hero proportions, and mobile watch-page spacing in `src/native-app.css`, `src/home-hero.css`, and `src/watch-mobile.css`.
+  - Bumped Android `mobile/android/app/build.gradle` to `versionName "1.2.5"` (`versionCode 11`) and updated `mobile/release/release-notes.json`.
+- **iOS Impact:** Shared CSS changes automatically apply on `cap sync ios`; verify iPhone safe-area insets and bump iOS to `1.2.5` (`build 11`).
+
+### Website & Shared UI Update — `2026-12-16 00:18:56 +08:00` · Commit `e560b0d`
+- **Targets:** Website (`lingyingdrama.com`) + Shared Mobile UI (Android & iOS)
+- **Summary:** `feat(ui): update Creator Pass icon across home promo, Shop corner & pass card`
+- **Key Changes:**
+  - Generated and committed bespoke Creator Pass artwork:
+    - `public/images/creator-pass-icon.png` (`1024×1024` PNG)
+    - `public/downloads/lingying-creator-pass-icon.png` (direct downloadable PNG copy)
+    - `public/images/creator-pass-banner.jpg` (`1344×756` widescreen banner)
+  - Moved the website Creator Pass promo banner above `.home-heading` in `src/pages/Catalog.tsx` with the new icon, banner artwork, obsidian readability scrim, and localized CTA (`src/native-app.css`).
+  - Updated `DramioPassIcon` (`src/components/DramioPass.tsx`, `src/pass.css`) and `src/pages/Shop.tsx` to use `/images/creator-pass-icon.png`.
+- **iOS Impact:** Bundled automatically on `npm run build && npx cap sync ios`; audit external web link in `Shop.tsx` / `Catalog.tsx` for Apple Guideline 3.1.1 compliance.
+
+### `v1.2.4` (`versionCode 10`) — `2026-12-15 00:01:04 +08:00` (merged `00:04:47 +08:00`) · Commits `82cb677`, `9a7f710`
+- **Targets:** Website / Backend + Android App (`v1.2.4`, `code 10`)
+- **Summary:** `feat(mobile): app-open auth, fixed Google OAuth, Shop corner, 10% fee Play wallet top-ups & hero/scroll polish (v1.2.4)`
+- **Key Changes:**
+  - **App-open Auth Gate & Native Google OAuth (`src/Layout.tsx`, `src/context.tsx`, `src/native.ts`, `server/google.ts`, `server/auth.ts`):** Added dedicated native auth flow and fixed Google OAuth return to native app via deep link.
+  - **Shop Corner (`/shop`):** Added `src/pages/Shop.tsx` and `src/components/GooglePlayWalletPackages.tsx` combining wallet balance, Mobile Pass management, and Google Play consumable wallet top-up packages (with 10% Play fee disclosure) + server verification in `server/mobile-subscription.ts` and `shared/mobile-subscription.ts`.
+  - **Android Billing (`PlayBillingPlugin.java`):** Added consumable one-time in-app product query/purchase/consume methods alongside subscriptions.
+  - **Mobile UX Polish:** Improved Home hero aspect ratio, cover artwork containment, and vertical/horizontal touch scrolling (`src/native-app.css`, `src/home-hero.css`, `src/cover-artwork.css`).
+  - Bumped Android to `versionName "1.2.4"` (`versionCode 10`).
+  - Merged with iOS StoreKit 2 commit `7e04c83` in `9a7f710`.
+- **iOS Impact (IMPORTANT):** `Shop.tsx` currently references `getPlayBilling()` and `<GooglePlayWalletPackages />` only — iOS agent must add `isIOSApp()` branches to use `AppleBilling` (StoreKit 2) and handle/hide Play-only wallet packages and external Studio links.
+
+### `v1.2.3` (`build 9`) — `2026-12-14 22:37:22 +08:00` · Commit `7e04c83`
+- **Targets:** iOS App (`1.2.3`, `CURRENT_PROJECT_VERSION = 9`) + Backend Apple Verification
+- **Summary:** `feat(ios): add StoreKit 2 Mobile Pass, Apple JWS verification, localized iOS app & v1.2.3 App Store listing`
+- **Key Changes:**
+  - Added `mobile/ios/App/App/AppleBillingPlugin.swift`, `BridgeViewController.swift`, server-side Apple JWS verification, localized iOS app metadata, and 5-locale App Store screenshots.
+- **Note:** This was the last commit that directly updated `mobile/ios/`.
+
+### `v1.2.3` (`versionCode 9`) — `2026-12-14 22:08:08 +08:00` · Commit `9e6b8ab`
+- **Targets:** Website / Backend + Android App (`v1.2.3`, `code 9`)
+- **Summary:** `fix(billing): server-side Play v2 verification, RTDN, Stripe webhooks & v1.2.3 store listing`
+- **Key Changes:**
+  - Replaced unverified Google Play token check with real server-side Google Play Developer API (`purchases.subscriptionsv2.get`) verification and Google Play RTDN webhook handling.
+  - Hardened `PlayBillingPlugin.java` acknowledgement checks.
+  - Fixed Stripe subscription webhook events (`customer.subscription.updated`, `customer.subscription.deleted`, `invoice.paid`) and `reconcile` `livemode`/period-end checks.
+  - Updated 5-language Play Store listing copy to accurately disclose optional Mobile Pass subscription.
+
+### `v1.1.1` → `v1.2.1` (`versionCode 7`) — `2026-12-13 20:00` to `2026-12-14 21:28:00 +08:00` · Commit `7976303`
+- **Targets:** Website / Backend + Android App (`v1.1.1`–`v1.2.1`)
+- **Summary:** `Add email verification enforcement, native mobile UI, thumbnail fix, HK$88/mo Mobile Pass, and Google Play release assets`
+- **Key Changes:**
+  - Added `REQUIRE_EMAIL_VERIFICATION_FOR_LOGIN=true` enforcement (`wrangler.jsonc`, `server/email-auth.ts`, `src/pages/Account.tsx`).
+  - Added `HK$88/month` Mobile Pass (`lingying_mobile_monthly_88hkd`, 20+ curated series) across `shared/mobile-subscription.ts`, `server/mobile-subscription.ts`, `src/pages/MobilePass.tsx`, and `src/components/MobileSubscriptionAdmin.tsx`.
+  - Added `PlayBillingPlugin.java` (Google Play Billing v8), localized Android app names (`LingYingDrama`, `靈映`, `灵映`), Android hardware back-button handling (`src/Layout.tsx`), native poster `apiUrl()` fix (`src/pages/Watch.tsx`), and Play Console compliance assets (`mobile/release/`).
+
+### `v1.1.0` (`versionCode 1`) — `2026-12-13 16:16:14 +08:00` · Commit `4344048`
+- **Targets:** Website / Backend + Initial Android & iOS Capacitor 7 Apps
+- **Summary:** `Apply Founder remediation fixes, enable payouts, and add synced Android & iOS Capacitor apps`
+- **Key Changes:**
+  - Applied Founder audit remediations (`LingYing Official` creator display name, `FUNDING_REWARDS_ENABLED=false`, `PAYOUTS_ENABLED=true`, admin liability export).
+  - Added native Capacitor 7 Bearer-token session sync + short-lived `media_tickets` video streaming auth (`shared/native-sync-schema.ts`, `server/auth.ts`, `server/origins.ts`, `src/native.ts`).
+  - Scaffolded `mobile/android/` and `mobile/ios/` (`com.hknovaxrproduction.lingying`) synced with `https://lingyingdrama.com`.
+
+### Website Pre-Mobile Release — `2026-12-12 17:18:36 +08:00` · Commit `65b9339`
+- **Targets:** Website / Backend
+- **Summary:** `Add viewer playback UX, reporting, split Admin console, member search, and CSV exports`
+- **Key Changes:**
+  - Added automatic resume playback, playback speed controls (`0.75×–2×`), Up Next cards, series & comment reporting (`server/content-reports.ts`, `src/components/ReportModal.tsx`), split Admin bundle, member search/pagination, and CSV financial/moderation exports.
+
+---
+
+## Maintenance Rule for All Agents
+
+Whenever pushing website, backend, or Android app updates to GitHub `main`:
+1. Append a new timestamped entry (`YYYY-MM-DD HH:MM:SS +08:00`) at the top of the **Chronological Version & Timestamped Update Log** above with commit hash, version/build numbers, affected platforms, and exact changes.
+2. Update the **Current Platform Sync Status** table and **Action Checklist for the iOS Agent** so the macOS/iOS agent knows immediately what needs to be synced into `mobile/ios/`.
