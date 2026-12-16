@@ -27,6 +27,23 @@ export interface PlayBillingBridge {
   queryUnconsumedInAppPurchases?: () => Promise<{ purchases: PlayBillingPurchase[] }>;
 }
 
+export interface AppleBillingPurchase {
+  productId: string;
+  transactionId: string;
+  originalTransactionId: string;
+  signedTransactionInfo?: string;
+  purchaseTimeMillis?: number;
+  expiryTimeMillis?: number;
+  autoRenewing?: boolean;
+  environment?: 'Production' | 'Sandbox' | 'Xcode';
+}
+
+export interface AppleBillingBridge {
+  purchaseSubscription?: (opts: { productId: string }) => Promise<AppleBillingPurchase>;
+  restorePurchases?: () => Promise<{ purchases: AppleBillingPurchase[] }>;
+  queryActiveSubscriptions?: () => Promise<{ purchases: AppleBillingPurchase[] }>;
+}
+
 interface CapacitorGlobal {
   isNativePlatform?: () => boolean;
   getPlatform?: () => string;
@@ -40,6 +57,7 @@ interface CapacitorGlobal {
       exitApp?: () => void;
     };
     PlayBilling?: PlayBillingBridge;
+    AppleBilling?: AppleBillingBridge;
   };
 }
 
@@ -66,6 +84,11 @@ export function isNativeApp(): boolean {
 export function getPlayBilling(): PlayBillingBridge | undefined {
   if (typeof window === 'undefined') return undefined;
   return (window as unknown as { Capacitor?: CapacitorGlobal }).Capacitor?.Plugins?.PlayBilling;
+}
+
+export function getAppleBilling(): AppleBillingBridge | undefined {
+  if (typeof window === 'undefined') return undefined;
+  return (window as unknown as { Capacitor?: CapacitorGlobal }).Capacitor?.Plugins?.AppleBilling;
 }
 
 /**

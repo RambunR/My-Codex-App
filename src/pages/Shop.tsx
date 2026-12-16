@@ -1,10 +1,10 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { ArrowRight, Check, Crown, ExternalLink, RotateCcw, Sparkles, Wallet } from 'lucide-react';
+import { ArrowRight, Check, Crown, ExternalLink, RotateCcw, ShieldCheck, Sparkles, Wallet } from 'lucide-react';
 import { post, useApi } from '../api';
 import { useApp } from '../context';
 import { useI18n } from '../i18n';
-import { getPlayBilling, isNativeApp, openExternalUrl } from '../native';
+import { getAppleBilling, getPlayBilling, isIOSApp, isNativeApp, openExternalUrl } from '../native';
 import { Button, PageTitle } from '../ui';
 import { GooglePlayWalletPackages } from '../components/GooglePlayWalletPackages';
 import { usd } from '../../shared/config';
@@ -20,6 +20,7 @@ export function ShopPage() {
   const { user, setUser, refreshUser, toast } = useApp();
   const navigate = useNavigate();
   const native = isNativeApp();
+  const iosApp = isIOSApp();
   const { data: subData, refresh: refreshSub } = useApi<MobileSubResponse>('/api/mobile-subscription');
   const [subBusy, setSubBusy] = useState(false);
   const [subRestoring, setSubRestoring] = useState(false);
@@ -57,7 +58,30 @@ export function ShopPage() {
     passActive: isZhTW ? '會員生效中' : isZhCN ? '会员生效中' : isJa ? '加入中' : isKo ? '구독 중' : 'Pass Active',
     subscribeBtn: isZhTW ? '立即訂閱 · HK$88 / 月' : isZhCN ? '立即订阅 · HK$88 / 月' : isJa ? '登録する · HK$88 / 月' : isKo ? '구독하기 · HK$88 / 월' : 'Subscribe · HK$88 / month',
     viewLineupBtn: isZhTW ? '查看本月免費片單' : isZhCN ? '查看本月免费片单' : isJa ? '対象作品を見る' : isKo ? '이달의 무료 작품 보기' : 'View Included Dramas',
-    restoreSubBtn: isZhTW ? '恢復訂閱' : isZhCN ? '恢复订阅' : isJa ? '購入を復元' : isKo ? '구독 복원' : 'Restore Subscription',
+    restoreSubBtn: iosApp
+      ? (isZhTW ? '恢復 App Store 購買' : isZhCN ? '恢复 App Store 购买' : isJa ? '購入を復元' : isKo ? '구매 복원' : 'Restore App Store Purchase')
+      : (isZhTW ? '恢復訂閱' : isZhCN ? '恢复订阅' : isJa ? '購入を復元' : isKo ? '구독 복원' : 'Restore Subscription'),
+    creatorActiveTitle: isZhTW ? '創作者通行證 · 已啟用' : isZhCN ? '创作者通行证 · 已启用' : isJa ? 'クリエイターパス · 有効' : isKo ? '크리에이터 패스 · 활성' : 'Creator Pass · Active',
+    creatorActiveBody: isZhTW
+      ? '您的創作者權限已啟用，可隨時進入創作者中心管理作品與收益。'
+      : isZhCN
+        ? '您的创作者权限已启用，可随时进入创作者中心管理作品与收益。'
+        : isJa
+          ? 'クリエイターパスは有効です。スタジオから作品と収益を管理できます。'
+          : isKo
+            ? '크리에이터 패스가 활성화되어 있습니다. 스튜디오에서 작품과 수익을 관리하세요.'
+            : 'Your Creator Pass is active. Open Creator Studio to manage your series and earnings.',
+    openStudioBtn: isZhTW ? '開啟創作者中心' : isZhCN ? '打开创作者中心' : isJa ? 'スタジオを開く' : isKo ? '스튜디오 열기' : 'Open Studio',
+    iosWalletTitle: isZhTW ? '帳號雲端錢包餘額' : isZhCN ? '账号云端钱包余额' : isJa ? 'アカウント残高同期' : isKo ? '계정 지갑 잔액 동기화' : 'Synced Account Wallet',
+    iosWalletBody: isZhTW
+      ? '您帳號中已有的錢包餘額已即時同步，可直接用來解鎖付費劇集；在 iOS App 內可透過 Apple App 內購買訂閱上方手機月費通行證（HK$88 / 月）。'
+      : isZhCN
+        ? '您账号中已有的钱包余额已实时同步，可直接用来解锁付费剧集；在 iOS App 内可通过 Apple App 内购买订阅上方手机月费通行证（HK$88 / 月）。'
+        : isJa
+          ? 'アカウントの既存ウォレット残高はリアルタイムで同期され、有料エピソードの解放にご利用いただけます。iOS アプリ内では上記のモバイルパス（HK$88 / 月）を App Store から登録できます。'
+          : isKo
+            ? '기존 계정 지갑 잔액은 실시간으로 동기화되어 유료 회차 잠금 해제에 바로 사용할 수 있습니다. iOS 앱에서는 위 모바일 패스(HK$88 / 월)를 App Store 인앱 결제로 구독할 수 있습니다.'
+            : 'Your existing synced wallet balance is ready to unlock paid episodes anytime. Subscribe to LingYing Mobile Pass (HK$88/month) above via Apple In-App Purchase.',
     creatorTitle: isZhTW ? '想上傳您的原創短劇？' : isZhCN ? '想上传您的原创短剧？' : isJa ? 'オリジナル短編ドラマを配信しませんか？' : isKo ? '나만의 숏드라마를 업로드해 보세요!' : 'Creator Pass · Upload Your Short Drama',
     creatorBody: isZhTW
       ? '前往官方網站 lingyingdrama.com 啟用創作者通行證，上傳您的短劇作品並享有 70% 分潤收益。'
@@ -73,6 +97,7 @@ export function ShopPage() {
 
   const subscription = user?.mobile_subscription || subData?.subscription;
   const passActive = !!subscription?.active;
+  const creatorPassActive = !!(user?.dramio_pass?.active ?? user?.publisher_active);
 
   const subscribePass = async () => {
     if (!user) {
@@ -82,6 +107,33 @@ export function ShopPage() {
     if (subBusy || passActive) return;
     setSubBusy(true);
     try {
+      if (iosApp) {
+        const apple = getAppleBilling();
+        if (!apple?.purchaseSubscription) {
+          throw new Error(
+            isZhTW
+              ? 'App Store 訂閱商品尚未就緒，請確認已安裝最新版 iOS App。'
+              : isZhCN
+                ? 'App Store 订阅商品尚未就绪，请确认已安装最新版 iOS App。'
+                : 'App Store subscription product is currently unavailable. Please ensure you have the latest iOS build installed.',
+          );
+        }
+        const purchase = await apple.purchaseSubscription({ productId: MOBILE_SUBSCRIPTION_PRODUCT_ID });
+        const verified = await post<{ ok: boolean; user?: any }>('/api/mobile-subscription/apple/verify', {
+          productId: purchase.productId || MOBILE_SUBSCRIPTION_PRODUCT_ID,
+          transactionId: purchase.transactionId,
+          originalTransactionId: purchase.originalTransactionId,
+          signedTransactionInfo: purchase.signedTransactionInfo,
+          expiryTimeMillis: purchase.expiryTimeMillis,
+          autoRenewing: purchase.autoRenewing ?? true,
+          environment: purchase.environment,
+        });
+        if (verified.user) setUser(verified.user);
+        else await refreshUser();
+        refreshSub();
+        toast(isZhTW ? '手機月費通行證已開通！' : isZhCN ? '手机月费通行证已开通！' : 'Mobile Pass activated!');
+        return;
+      }
       const billing = getPlayBilling();
       if (!native || !billing?.purchaseSubscription) {
         throw new Error(
@@ -99,7 +151,7 @@ export function ShopPage() {
       if (verified.user) setUser(verified.user);
       else await refreshUser();
       refreshSub();
-      toast(isZhTW ? '手機月費通行證已開通！' : 'Mobile Pass activated!');
+      toast(isZhTW ? '手機月費通行證已開通！' : isZhCN ? '手机月费通行证已开通！' : 'Mobile Pass activated!');
     } catch (caught) {
       const msg = (caught as Error)?.message || 'Subscription failed.';
       if (!/cancel/i.test(msg)) toast(msg, true);
@@ -113,10 +165,53 @@ export function ShopPage() {
       navigate('/auth?next=/shop');
       return;
     }
-    const billing = getPlayBilling();
-    if (!billing?.queryActiveSubscriptions) return;
     setSubRestoring(true);
     try {
+      if (iosApp) {
+        const apple = getAppleBilling();
+        if (!apple?.restorePurchases && !apple?.queryActiveSubscriptions) {
+          toast(
+            isZhTW
+              ? 'App Store 訂閱商品尚未就緒，請確認已安裝最新版 iOS App。'
+              : isZhCN
+                ? 'App Store 订阅商品尚未就绪，请确认已安装最新版 iOS App。'
+                : 'App Store subscription service is unavailable.',
+            true,
+          );
+          return;
+        }
+        const res = apple.restorePurchases
+          ? await apple.restorePurchases()
+          : await apple.queryActiveSubscriptions!();
+        const match = (res.purchases || []).find(p => p.productId === MOBILE_SUBSCRIPTION_PRODUCT_ID && p.originalTransactionId);
+        if (!match) {
+          toast(
+            isZhTW
+              ? '找不到有效的 App Store 訂閱紀錄。'
+              : isZhCN
+                ? '未找到有效的 App Store 订阅记录。'
+                : 'No active App Store subscription found on this Apple Account.',
+            true,
+          );
+          return;
+        }
+        const verified = await post<{ ok: boolean; user?: any }>('/api/mobile-subscription/apple/verify', {
+          productId: match.productId,
+          transactionId: match.transactionId,
+          originalTransactionId: match.originalTransactionId,
+          signedTransactionInfo: match.signedTransactionInfo,
+          expiryTimeMillis: match.expiryTimeMillis,
+          autoRenewing: match.autoRenewing ?? true,
+          environment: match.environment,
+        });
+        if (verified.user) setUser(verified.user);
+        else await refreshUser();
+        refreshSub();
+        toast(isZhTW ? '已恢復手機月費通行證！' : isZhCN ? '已恢复手机月费通行证！' : 'Mobile Pass restored!');
+        return;
+      }
+      const billing = getPlayBilling();
+      if (!billing?.queryActiveSubscriptions) return;
       const res = await billing.queryActiveSubscriptions();
       const match = (res.purchases || []).find(p => p.productId === MOBILE_SUBSCRIPTION_PRODUCT_ID && p.purchaseToken);
       if (!match) {
@@ -131,7 +226,7 @@ export function ShopPage() {
       if (verified.user) setUser(verified.user);
       else await refreshUser();
       refreshSub();
-      toast(isZhTW ? '已恢復手機月費通行證！' : 'Mobile Pass restored!');
+      toast(isZhTW ? '已恢復手機月費通行證！' : isZhCN ? '已恢复手机月费通行证！' : 'Mobile Pass restored!');
     } catch (caught) {
       toast((caught as Error).message, true);
     } finally {
@@ -166,12 +261,17 @@ export function ShopPage() {
 
       <section className="panel shop-pass-card">
         <div className="shop-pass-head">
-          <div>
-            <span className="mobile-pass-pill">
-              <Crown size={14} aria-hidden="true" />
-              {passActive ? copy.passActive : 'MOBILE PASS'}
+          <div className="shop-pass-title-row">
+            <span className="shop-mobile-pass-icon">
+              <img src="/images/mobile-pass-icon.png" alt="" width={48} height={48} />
             </span>
-            <h2>{copy.passTitle}</h2>
+            <div>
+              <span className="mobile-pass-pill">
+                <Crown size={14} aria-hidden="true" />
+                {passActive ? copy.passActive : 'MOBILE PASS'}
+              </span>
+              <h2>{copy.passTitle}</h2>
+            </div>
           </div>
           <strong className="shop-pass-price">{copy.passPrice}</strong>
         </div>
@@ -207,9 +307,27 @@ export function ShopPage() {
             </Link>
           )}
         </div>
+        {iosApp && (
+          <p className="field-hint mobile-pass-legal">
+            <ShieldCheck size={14} aria-hidden="true" />
+            <span>
+              {isZhTW
+                ? '訂閱將透過您的 Apple 帳號扣款並於當期結束前 24 小時內自動續訂，除非提前至少 24 小時於 Apple 帳號設定中取消。 '
+                : isZhCN
+                  ? '订阅将通过您的 Apple 账户扣款并于本期结束前 24 小时内自动续订，除非提前至少 24 小时在 Apple 账户设置中取消。 '
+                  : 'Payment will be charged to your Apple Account at confirmation of purchase and automatically renews at HK$88/month unless canceled at least 24 hours before the end of the current period in Apple Account Settings. '}
+              <Link to="/terms">Terms</Link> · <Link to="/privacy">Privacy</Link>
+            </span>
+          </p>
+        )}
       </section>
 
-      {native ? (
+      {iosApp ? (
+        <section className="panel shop-web-wallet-cta">
+          <h2>{copy.iosWalletTitle}</h2>
+          <p className="muted">{copy.iosWalletBody}</p>
+        </section>
+      ) : native ? (
         <GooglePlayWalletPackages />
       ) : (
         <section className="panel shop-web-wallet-cta">
@@ -226,30 +344,48 @@ export function ShopPage() {
         </section>
       )}
 
-      <section className="panel shop-creator-promo">
-        <div className="shop-creator-icon">
-          <img src="/images/creator-pass-icon.png?v=2" alt="" width={46} height={46} />
-        </div>
-        <div className="shop-creator-copy">
-          <h3>{copy.creatorTitle}</h3>
-          <p>{copy.creatorBody}</p>
-        </div>
-        {native ? (
-          <button
-            type="button"
-            className="button secondary small"
-            onClick={() => void openExternalUrl('https://lingyingdrama.com/studio')}
-          >
-            {copy.creatorBtn}
-            <ExternalLink size={14} />
-          </button>
-        ) : (
-          <Link to="/studio" className="button secondary small">
-            {copy.creatorBtn}
-            <ArrowRight size={14} />
-          </Link>
-        )}
-      </section>
+      {iosApp ? (
+        creatorPassActive && (
+          <section className="panel shop-creator-promo">
+            <div className="shop-creator-icon">
+              <img src="/images/creator-pass-icon.png?v=2" alt="" width={46} height={46} />
+            </div>
+            <div className="shop-creator-copy">
+              <h3>{copy.creatorActiveTitle}</h3>
+              <p>{copy.creatorActiveBody}</p>
+            </div>
+            <Link to="/studio" className="button secondary small">
+              {copy.openStudioBtn}
+              <ArrowRight size={14} />
+            </Link>
+          </section>
+        )
+      ) : (
+        <section className="panel shop-creator-promo">
+          <div className="shop-creator-icon">
+            <img src="/images/creator-pass-icon.png?v=2" alt="" width={46} height={46} />
+          </div>
+          <div className="shop-creator-copy">
+            <h3>{copy.creatorTitle}</h3>
+            <p>{copy.creatorBody}</p>
+          </div>
+          {native ? (
+            <button
+              type="button"
+              className="button secondary small"
+              onClick={() => void openExternalUrl('https://lingyingdrama.com/studio')}
+            >
+              {copy.creatorBtn}
+              <ExternalLink size={14} />
+            </button>
+          ) : (
+            <Link to="/studio" className="button secondary small">
+              {copy.creatorBtn}
+              <ArrowRight size={14} />
+            </Link>
+          )}
+        </section>
+      )}
     </div>
   );
 }

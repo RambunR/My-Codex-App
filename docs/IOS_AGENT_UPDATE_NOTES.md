@@ -2,45 +2,51 @@
 
 > **Audience:** macOS / Xcode agent maintaining `mobile/ios/` for **LingYingDrama** (`com.hknovaxrproduction.lingying`).
 > **Purpose:** Timestamped, version-by-version record of every **Website / Backend** and **Android App** update pushed to GitHub `main`, plus exact sync actions required to keep the iOS app in parity and App Store compliant.
+> **Companion Log (iOS → Windows / Android):** [docs/ANDROID_AGENT_UPDATE_NOTES.md](./ANDROID_AGENT_UPDATE_NOTES.md)
 > **Timezone:** Hong Kong Time (`UTC+8` / `+08:00`).
 
 ---
 
-## Current Platform Sync Status (as of `2026-12-16 23:37 +08:00`)
+## Current Platform Sync Status (as of `2026-12-17 00:56 +08:00`)
 
 | Platform | Current Version | Build / Deploy Ref | Last Updated (`+08:00`) | Status |
 |---|---|---|---|---|
-| **Website / API (`lingyingdrama.com`)** | `1.2.5` web bundle | Commit `08b8a36` · CF Worker `09de16ab-a061-440f-8033-5d010c9c01a1` | `2026-12-16 23:24:35 +08:00` | Live in production |
-| **Android App (`mobile/android`)** | `1.2.5` (`versionCode 11`) | Commit `08b8a36` | `2026-12-16 00:42:42 +08:00` | Up to date with `main` |
-| **iOS App (`mobile/ios`)** | `1.2.3` (`CURRENT_PROJECT_VERSION = 9`) | Commit `7e04c83` (merged `9a7f710`) | `2026-12-14 22:37:22 +08:00` | **Needs sync for `v1.2.4` → `v1.2.5` (3 commits behind)** |
+| **Website / API (`lingyingdrama.com`)** | `1.2.5` web bundle | Commit `08b8a36` · CF Worker `09de16ab-a061-440f-8033-5d010c9c01a1` | `2026-12-16 23:24:35 +08:00` | Live in production (redeploy optional for new Mobile Pass icon) |
+| **Android App (`mobile/android`)** | `1.2.5` (`versionCode 11`) | Commit `08b8a36` | `2026-12-16 00:42:42 +08:00` | See [ANDROID_AGENT_UPDATE_NOTES.md](./ANDROID_AGENT_UPDATE_NOTES.md) to sync new Mobile Pass icon & shared UI updates |
+| **iOS App (`mobile/ios`)** | `1.2.5` (`CURRENT_PROJECT_VERSION = 11`) | Pushed to `origin/main` | `2026-12-17 00:56:00 +08:00` | **Up to date with `main` (StoreKit 2 Shop, Guideline 3.1.1/3.1.2, Creator Pass & Mobile Pass icons, iOS HIG polish)** |
 
 ---
 
 ## Action Checklist for the iOS Agent (Catch Up `v1.2.3` → `v1.2.5`)
 
-After running `git pull origin main`, complete these items in `mobile/ios` and shared native UI:
-
-1. **Wire `AppleBilling` (StoreKit 2) into the new `/shop` page (`src/pages/Shop.tsx`):**
-   - Added in Android `v1.2.4` (`82cb677`). Currently `src/pages/Shop.tsx` only calls `getPlayBilling()` (`/api/mobile-subscription/google-play/verify`) and renders `<GooglePlayWalletPackages />`.
-   - **Required for iOS:**
-     - On `isIOSApp()`, route Mobile Pass subscribe & restore buttons in `Shop.tsx` to `AppleBilling` (`AppleBillingPlugin.swift` → `/api/mobile-subscription/apple/verify`), matching `MobilePass.tsx`.
-     - For consumable wallet top-ups on iOS, either add StoreKit 2 consumable purchase support to `AppleBillingPlugin.swift` + an Apple consumable verification endpoint (configured in App Store Connect), or hide `<GooglePlayWalletPackages />` on `isIOSApp()` until Apple consumable IAPs are ready.
-     - **App Store Guideline 3.1.1 compliance check:** Hide/remove external web payment CTAs (`openExternalUrl('https://lingyingdrama.com/studio')`) inside `Shop.tsx` and the native Home Creator Pass banner (`src/pages/Catalog.tsx`) when `isIOSApp()` is true, so App Review does not reject the build for steering digital creator purchases to external web checkout.
-2. **Verify App-Open Auth Gate & Native Google OAuth on iOS (`82cb677`):**
-   - `v1.2.4` introduced an app-open authentication gate and native Google OAuth deep-link callback (`lingying://auth/callback`, handled in `src/native.ts` + `server/google.ts`).
-   - Confirm `mobile/ios/App/App/Info.plist` URL scheme (`lingying`) and `AppDelegate.swift` forward incoming URLs to Capacitor `appUrlOpen`, and verify Sign in with Apple / Google / Email flows end-to-end on iOS Simulator / physical iPhone.
-3. **Sync New Creator Pass Assets (`e560b0d`):**
-   - Run `npm run build` and `cd mobile && npx cap sync ios` so `public/images/creator-pass-icon.png` (`1024×1024`) and `public/images/creator-pass-banner.jpg` (`1344×756`) are bundled into `mobile/ios/App/App/public/`.
-   - Note: On the website (`!isNativeApp()`), the Creator Pass banner now sits above `.home-heading`; `DramioPassIcon` (Studio & Account cards) also uses `/images/creator-pass-icon.png`.
-4. **Review `v1.2.5` Mobile UI Polish on iPhone Safe Areas (`08b8a36`):**
-   - `08b8a36` updated `src/native-app.css`, `src/home-hero.css`, and `src/watch-mobile.css` (docked bottom nav, bottom sheets, spotlight hero, watch layout).
-   - Verify bottom tab bar spacing, notch/Dynamic Island `env(safe-area-inset-top)` & `env(safe-area-inset-bottom)`, and fullscreen vertical video controls on iOS Safari WebView.
-5. **Bump iOS Version & Build Number:**
-   - Update `mobile/ios/App/App.xcodeproj/project.pbxproj` from `MARKETING_VERSION = 1.2.3` / `CURRENT_PROJECT_VERSION = 9` to **`MARKETING_VERSION = 1.2.5`** / **`CURRENT_PROJECT_VERSION = 11`** (matching Android `1.2.5` / `code 11`), sync release notes, archive in Xcode, and test via TestFlight.
+1. **Wire `AppleBilling` (StoreKit 2) into `/shop` (`src/pages/Shop.tsx`) — DONE:**
+   - Exported `getAppleBilling()` / `AppleBillingBridge` from `src/native.ts` (shared by `MobilePass.tsx` and `Shop.tsx`).
+   - Wired `Shop.tsx` Mobile Pass subscribe & restore buttons on `isIOSApp()` to `AppleBilling` (`AppleBillingPlugin.swift` → `/api/mobile-subscription/apple/verify`) with Apple auto-renewal disclosure & `/terms` / `/privacy` links (Guideline 3.1.2).
+   - Replaced `<GooglePlayWalletPackages />` on `isIOSApp()` with a synced wallet balance notice until Apple consumable wallet IAPs are configured in App Store Connect.
+   - Enforced **App Store Guideline 3.1.1**: hid external `openExternalUrl('https://lingyingdrama.com/studio')` CTAs on `isIOSApp()` in both `Shop.tsx` and `Catalog.tsx`; when a signed-in iOS user already owns Creator Pass, displays the synced Android Creator Pass icon (`/images/creator-pass-icon.png?v=2`) linking internally to `/studio`.
+2. **Verify App-Open Auth Gate & Native Google OAuth on iOS (`82cb677`) — VERIFIED:**
+   - Confirmed `mobile/ios/App/App/Info.plist` (`CFBundleURLSchemes = ["lingying"]`) and `AppDelegate.swift` (`ApplicationDelegateProxy.shared.application(app, open: url, options: options)`) match `server/google.ts` and `src/context.tsx` (`lingying://auth-callback`).
+3. **Sync New Creator Pass Assets (`e560b0d`) — DONE:**
+   - Rebuilt client bundle and ran `cap sync ios` so `public/images/creator-pass-icon.png` (`1024×1024`) and `public/images/creator-pass-banner.jpg` (`1344×756`) are bundled into `mobile/ios/App/App/public/images/`.
+4. **Review `v1.2.5` Mobile UI Polish on iPhone Safe Areas (`08b8a36`) — DONE:**
+   - Upgraded `.genre-bar` and `.continue-grid` in `src/native-app.css` to safe-area-aware edge insets (`max(14px, env(safe-area-inset-left/right))`), restored 44 pt HIG touch targets on genre pills and `.poster-save`, and added `@media (prefers-reduced-motion: reduce)`.
+5. **Bump iOS Version & Build Number — DONE (archive/TestFlight pending in Xcode):**
+   - Updated `mobile/ios/App/App.xcodeproj/project.pbxproj` to **`MARKETING_VERSION = 1.2.5`** and **`CURRENT_PROJECT_VERSION = 11`** (matching Android `1.2.5` / `versionCode 11`).
+   - Remaining manual release step: confirm Auto-Renewable Subscription `lingying_mobile_monthly_88hkd` (HK$88/mo) is active/attached in App Store Connect, then Archive & upload to TestFlight from Xcode.
 
 ---
 
 ## Chronological Version & Timestamped Update Log
+
+### `v1.2.5` (`build 11`) — `2026-12-17 00:55:00 +08:00` · iOS Parity, StoreKit 2 Shop & New Mobile Pass Icon
+- **Targets:** iOS App (`1.2.5`, `CURRENT_PROJECT_VERSION = 11`) + Shared Mobile UI (`src/native.ts`, `src/pages/Shop.tsx`, `src/pages/MobilePass.tsx`, `src/pages/Catalog.tsx`, `src/native-app.css`) + Shared Assets (`public/images/mobile-pass-icon.png`, `public/downloads/lingying-mobile-pass-icon.png`)
+- **Summary:** Synced iOS app from `v1.2.3` (`build 9`) to `v1.2.5` (`build 11`) to match Android `v1.2.5` (`versionCode 11`) and live web `08b8a36`, plus added a bespoke phone-and-video Mobile Pass icon.
+- **Key Changes:**
+  - Created matching amethyst-and-gold Mobile Pass icon featuring smartphone + play button + video timeline (`public/images/mobile-pass-icon.png`, `public/downloads/lingying-mobile-pass-icon.png`) and wired it across the Home Mobile Pass banner (`Catalog.tsx`), Shop Corner (`Shop.tsx`), and Mobile Pass hero (`MobilePass.tsx`).
+  - Exported typed `getAppleBilling()` bridge in `src/native.ts` and wired StoreKit 2 purchase/restore + Apple Guideline 3.1.2 auto-renewal disclosure into `src/pages/Shop.tsx` on `isIOSApp()`.
+  - Hid Google Play wallet top-up packages and external `lingyingdrama.com/studio` links on `isIOSApp()` (`Shop.tsx`, `Catalog.tsx`) for App Store Guideline 3.1.1 compliance while displaying the synced Android Creator Pass icon (`/images/creator-pass-icon.png?v=2`) for active creators.
+  - Restored 44 pt Apple HIG touch targets on mobile genre pills and `.poster-save`, added safe-area horizontal insets on horizontal rails, and added `prefers-reduced-motion: reduce` support (`src/native-app.css`).
+  - Bumped `mobile/ios/App/App.xcodeproj/project.pbxproj` to `MARKETING_VERSION = 1.2.5` / `CURRENT_PROJECT_VERSION = 11`, ran `vite build` + `cap sync ios`, and verified live on iPhone 17 Pro Max Simulator.
 
 ### `2026-12-16 23:24:35 +08:00` — Live Website Production Deployment (`08b8a36`)
 - **Targets:** Website & API (`https://lingyingdrama.com`)

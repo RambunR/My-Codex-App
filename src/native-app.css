@@ -149,19 +149,19 @@
     font-weight: 700;
   }
 
-  /* Smooth horizontal swipeable genre chips with guaranteed left/right border gaps */
+  /* Smooth horizontal swipeable genre chips with guaranteed safe-area border gaps */
   .app-shell .home-page .genre-bar {
     display: flex;
     align-items: center;
     gap: 8px;
     margin-inline: -14px;
-    padding: 6px 14px 12px;
+    padding: 6px max(14px, env(safe-area-inset-right)) 12px max(14px, env(safe-area-inset-left));
     margin-bottom: 10px;
     overflow-x: auto;
     overflow-y: hidden;
     scrollbar-width: none;
     -ms-overflow-style: none;
-    scroll-padding-inline: 14px;
+    scroll-padding-inline: max(14px, env(safe-area-inset-left));
     scroll-snap-type: x proximity;
     touch-action: pan-x pan-y;
     overscroll-behavior-x: contain;
@@ -176,13 +176,19 @@
   .app-shell .home-page .genre-bar > button,
   .app-shell .home-page .genre-bar > a {
     border-radius: 999px;
-    min-height: 40px;
+    min-height: 44px;
     padding: 0 16px;
-    font-size: 13px;
+    font-size: 14px;
     font-weight: 600;
     flex-shrink: 0;
     scroll-snap-align: start;
     transition: transform 0.12s ease, background 0.16s ease, border-color 0.16s ease;
+  }
+
+  .app-shell .home-page .genre-bar > .genre-more {
+    min-width: 44px;
+    padding: 0 12px;
+    justify-content: center;
   }
 
   .app-shell .home-page .genre-bar > button:active,
@@ -197,9 +203,9 @@
     overflow-y: hidden;
     gap: 10px;
     margin-inline: -14px;
-    padding: 0 14px 6px;
+    padding: 0 max(14px, env(safe-area-inset-right)) 6px max(14px, env(safe-area-inset-left));
     scrollbar-width: none;
-    scroll-padding-inline: 14px;
+    scroll-padding-inline: max(14px, env(safe-area-inset-left));
     scroll-snap-type: x proximity;
     touch-action: pan-x pan-y;
     overscroll-behavior-x: contain;
@@ -267,8 +273,8 @@
   }
 
   .catalog-page .series-card .poster-save {
-    width: 34px;
-    height: 34px;
+    width: 44px;
+    height: 44px;
     border-radius: 999px;
     background: rgba(18, 11, 31, 0.78);
     backdrop-filter: blur(8px);
@@ -424,15 +430,25 @@
 }
 
 .mobile-pass-home-icon {
-  width: 38px;
-  height: 38px;
+  width: 44px;
+  height: 44px;
   border-radius: 12px;
+  overflow: hidden;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  background: linear-gradient(135deg, #d2b6ff, #edacd7);
+  background: #140d22;
+  border: 1px solid rgba(210, 182, 255, 0.45);
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.4);
   color: #240e34;
+}
+
+.mobile-pass-home-icon > img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
 }
 
 .mobile-pass-card-badge {
@@ -471,7 +487,34 @@
 .mobile-pass-price-wrap {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 10px;
+}
+
+.mobile-pass-brand-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.mobile-pass-hero-icon {
+  width: 56px;
+  height: 56px;
+  border-radius: 15px;
+  overflow: hidden;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  background: #140d22;
+  border: 1px solid rgba(210, 182, 255, 0.48);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.42);
+}
+
+.mobile-pass-hero-icon > img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
 }
 
 .mobile-pass-pill {
@@ -934,6 +977,33 @@
   flex-wrap: wrap;
 }
 
+.shop-pass-title-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.shop-mobile-pass-icon {
+  width: 48px;
+  height: 48px;
+  border-radius: 13px;
+  overflow: hidden;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  background: #140d22;
+  border: 1px solid rgba(210, 182, 255, 0.48);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.42);
+}
+
+.shop-mobile-pass-icon > img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
 .shop-pass-head h2 {
   margin: 8px 0 0;
   font-size: 19px;
@@ -1149,4 +1219,13 @@
   font-size: 12px;
   line-height: 1.5;
   color: #dfd6ec;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mobile-nav > a:active,
+  .app-shell .home-page .genre-bar > button:active,
+  .app-shell .home-page .genre-bar > a:active,
+  .catalog-page .series-card:active {
+    transform: none;
+  }
 }

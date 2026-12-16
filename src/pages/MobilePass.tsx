@@ -4,7 +4,7 @@ import { Check, Crown, Play, RotateCcw, ShieldCheck, Sparkles } from 'lucide-rea
 import { post, useApi } from '../api';
 import { useApp } from '../context';
 import { useI18n } from '../i18n';
-import { isIOSApp, isNativeApp } from '../native';
+import { getAppleBilling, getPlayBilling, isIOSApp, isNativeApp } from '../native';
 import { Button, Empty, ErrorState, Loading, PageTitle, SeriesCard } from '../ui';
 import type { Series } from '../../shared/config';
 import { MOBILE_SUBSCRIPTION_PRODUCT_ID, type MobileSubscriptionState } from '../../shared/mobile-subscription';
@@ -20,44 +20,6 @@ interface MobileSubResponse {
   subscription: MobileSubscriptionState;
   included_count: number;
   series: Series[];
-}
-
-interface PlayBillingPurchase {
-  purchaseToken: string;
-  productId: string;
-  orderId?: string;
-  expiryTimeMillis?: number;
-  autoRenewing?: boolean;
-}
-
-interface PlayBillingBridge {
-  purchaseSubscription?: (opts: { productId: string; userId?: string }) => Promise<PlayBillingPurchase>;
-  queryActiveSubscriptions?: () => Promise<{ purchases: PlayBillingPurchase[] }>;
-}
-
-interface AppleBillingPurchase {
-  productId: string;
-  transactionId: string;
-  originalTransactionId: string;
-  signedTransactionInfo?: string;
-  purchaseTimeMillis?: number;
-  expiryTimeMillis?: number;
-  autoRenewing?: boolean;
-  environment?: 'Production' | 'Sandbox' | 'Xcode';
-}
-
-interface AppleBillingBridge {
-  purchaseSubscription?: (opts: { productId: string }) => Promise<AppleBillingPurchase>;
-  restorePurchases?: () => Promise<{ purchases: AppleBillingPurchase[] }>;
-  queryActiveSubscriptions?: () => Promise<{ purchases: AppleBillingPurchase[] }>;
-}
-
-function getPlayBilling(): PlayBillingBridge | undefined {
-  return (window as unknown as { Capacitor?: { Plugins?: { PlayBilling?: PlayBillingBridge } } }).Capacitor?.Plugins?.PlayBilling;
-}
-
-function getAppleBilling(): AppleBillingBridge | undefined {
-  return (window as unknown as { Capacitor?: { Plugins?: { AppleBilling?: AppleBillingBridge } } }).Capacitor?.Plugins?.AppleBilling;
 }
 
 export function MobilePass() {
@@ -299,10 +261,15 @@ export function MobilePass() {
       <section className="panel mobile-pass-hero">
         <div className="mobile-pass-hero-top">
           <div className="mobile-pass-price-wrap">
-            <span className="mobile-pass-pill">
-              <Crown size={15} aria-hidden="true" />
-              {active ? copy.activeBadge : copy.eyebrow}
-            </span>
+            <div className="mobile-pass-brand-row">
+              <span className="mobile-pass-hero-icon">
+                <img src="/images/mobile-pass-icon.png" alt="" width={56} height={56} />
+              </span>
+              <span className="mobile-pass-pill">
+                <Crown size={15} aria-hidden="true" />
+                {active ? copy.activeBadge : copy.eyebrow}
+              </span>
+            </div>
             <strong className="mobile-pass-price">{copy.priceLabel}</strong>
             {active && expiryText && <small className="muted">{copy.renewsOn(expiryText)}</small>}
           </div>

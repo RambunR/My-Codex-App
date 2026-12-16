@@ -3,7 +3,7 @@ import { useEffect,useState } from 'react';
 import { Link,useNavigate,useParams,useSearchParams } from 'react-router-dom';
 import { Play,ArrowUpRight,ArrowRight,Plus,Check,Sparkles,Globe2,Clapperboard,Film,Bookmark,LockKeyhole,Share2,SlidersHorizontal,Search,Flame,Clock3,ArrowDownUp,Heart,Eye,Tags,Coins,Flag,Crown } from 'lucide-react';
 import { useApi,post,api,ApiError } from '../api';
-import { isNativeApp, openExternalUrl } from '../native';
+import { isIOSApp, isNativeApp, openExternalUrl } from '../native';
 import {useSearchMetadata,searchSeriesFromPublic,searchClientOrigin} from '../useSearchMetadata';
 import {staticSearchDocument,seriesSearchDocument,missingSearchDocument} from '../../shared/search-discovery';
 import { useApp } from '../context';
@@ -71,7 +71,7 @@ export function Home(){
     <div className="home-heading"><div><span className="eyebrow"><span className="tiny-dot"/>{t('heroEyebrow')}</span><h1>{t('heroTitle').replace('\n',' ')}</h1></div><span className="home-heading-note"><Globe2 size={15}/>{t('worldTitle')}</span></div>
     {heroLoading?<div className="hero hero-bounded skeleton"/>:heroAvailable?<SuggestedHero suggestions={highlights} fallback={all[0]}/>:heroError?<ErrorState error={heroError} retry={()=>{refresh();featured.refresh();}}/>:<Empty title={t('noResults')} action={<Link to="/studio" className="button primary">{t('startCreating')}</Link>}/>}
     <div className="genre-bar" role="group" aria-label={t('genre')}>{['all','romance','romantic-comedy','fantasy','thriller','drama','comedy','sci-fi','animation','ai'].map(g=><button key={g} className={genre===g?'active':''} aria-pressed={genre===g} onClick={()=>setGenre(g)}>{g==='ai'&&<Sparkles size={14}/>} {t(g==='ai'?'aiStories':g==='all'?'all':g==='animation'?formatKey(g):genreKey(g))}</button>)}<Link to="/browse" className="genre-more" aria-label={t('allGenres')}><SlidersHorizontal size={17}/></Link></div>
-    {isNativeApp()&&(
+    {isNativeApp()&&!isIOSApp()&&(
       <button type="button" className="creator-pass-home-banner" onClick={()=>void openExternalUrl('https://lingyingdrama.com/studio')}>
         <img className="creator-pass-banner-bg" src="/images/creator-pass-banner.jpg" alt="" aria-hidden="true"/>
         <span className="creator-pass-banner-scrim" aria-hidden="true"/>
@@ -83,8 +83,20 @@ export function Home(){
         <ArrowUpRight className="creator-pass-home-arrow" size={17} aria-hidden="true"/>
       </button>
     )}
+    {isIOSApp()&&(user?.dramio_pass?.active||user?.publisher_active)&&(
+      <Link to="/studio" className="creator-pass-home-banner">
+        <img className="creator-pass-banner-bg" src="/images/creator-pass-banner.jpg" alt="" aria-hidden="true"/>
+        <span className="creator-pass-banner-scrim" aria-hidden="true"/>
+        <span className="creator-pass-home-icon"><img src="/images/creator-pass-icon.png?v=2" alt="" width={42} height={42}/></span>
+        <div className="creator-pass-home-copy">
+          <strong>{creatorPassTitle}</strong>
+          <small>{creatorPassWebDesc}</small>
+        </div>
+        <ArrowRight className="creator-pass-home-arrow" size={17} aria-hidden="true"/>
+      </Link>
+    )}
     {isNativeApp()&&<Link to="/shop" className="mobile-pass-home-banner">
-      <span className="mobile-pass-home-icon"><Crown size={19} aria-hidden="true"/></span>
+      <span className="mobile-pass-home-icon"><img src="/images/mobile-pass-icon.png" alt="" width={44} height={44}/></span>
       <div>
         <strong>{locale==='zh-TW'?'手機月費通行證 · HK$88 / 月':locale==='zh-CN'?'手机月费通行证 · HK$88 / 月':locale==='ja'?'モバイルパス · HK$88 / 月':locale==='ko'?'모바일 패스 · HK$88 / 월':'Mobile Pass · HK$88 / month'}</strong>
         <small>{user?.mobile_subscription?.active?(locale==='zh-TW'?'會員生效中 · 前往商店查看點數與專屬片單':locale==='zh-CN'?'会员生效中 · 前往商店查看点数与专属片单':'Pass Active · Open Shop for wallet & exclusive dramas'):(locale==='zh-TW'?'本月專屬免費短劇，僅限手機 App 會員觀看 · 前往商店':locale==='zh-CN'?'本月专属免费短剧，仅限手机 App 会员观看 · 前往商店':'Watch this month’s curated dramas freely in the mobile app · Open Shop')}</small>
