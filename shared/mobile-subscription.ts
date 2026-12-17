@@ -14,9 +14,9 @@ export interface MobileWalletPackage {
 }
 
 export const MOBILE_WALLET_PACKAGES: readonly MobileWalletPackage[] = [
-  { productId: 'lingying_wallet_25usd', grossUsdCents: 2500, feeUsdCents: 250, netUsdCents: 2250 },
+  { productId: 'lingying_wallet_20usd', grossUsdCents: 2000, feeUsdCents: 200, netUsdCents: 1800 },
   { productId: 'lingying_wallet_50usd', grossUsdCents: 5000, feeUsdCents: 500, netUsdCents: 4500 },
-  { productId: 'lingying_wallet_100usd', grossUsdCents: 10000, feeUsdCents: 1000, netUsdCents: 9000 },
+  { productId: 'lingying_wallet_99usd', grossUsdCents: 9900, feeUsdCents: 990, netUsdCents: 8910 },
 ] as const;
 
 export function findMobileWalletPackage(productId: string): MobileWalletPackage | undefined {
@@ -84,10 +84,22 @@ CREATE TABLE IF NOT EXISTS google_play_wallet_topups (
  net_usd_cents INTEGER NOT NULL CHECK(net_usd_cents > 0),
  created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
+CREATE TABLE IF NOT EXISTS apple_wallet_topups (
+ transaction_id TEXT PRIMARY KEY,
+ user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+ product_id TEXT NOT NULL,
+ original_transaction_id TEXT NOT NULL,
+ environment TEXT NOT NULL DEFAULT 'Production',
+ gross_usd_cents INTEGER NOT NULL CHECK(gross_usd_cents > 0),
+ fee_usd_cents INTEGER NOT NULL CHECK(fee_usd_cents >= 0),
+ net_usd_cents INTEGER NOT NULL CHECK(net_usd_cents > 0),
+ created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
 CREATE INDEX IF NOT EXISTS mobile_sub_series_created ON mobile_subscription_series(created_at);
 CREATE INDEX IF NOT EXISTS mobile_subs_status ON mobile_subscriptions(status, current_period_end);
 CREATE INDEX IF NOT EXISTS mobile_subs_external ON mobile_subscriptions(provider, external_id);
 CREATE INDEX IF NOT EXISTS mobile_oauth_codes_expiry ON mobile_oauth_codes(expires_at);
 CREATE INDEX IF NOT EXISTS gp_wallet_topups_user ON google_play_wallet_topups(user_id, created_at);
+CREATE INDEX IF NOT EXISTS apple_wallet_topups_user ON apple_wallet_topups(user_id, created_at);
 CREATE INDEX IF NOT EXISTS mobile_sub_apple_orig_tx ON mobile_subscription_apple(original_transaction_id);
 `;

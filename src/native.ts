@@ -42,6 +42,10 @@ export interface AppleBillingBridge {
   purchaseSubscription?: (opts: { productId: string }) => Promise<AppleBillingPurchase>;
   restorePurchases?: () => Promise<{ purchases: AppleBillingPurchase[] }>;
   queryActiveSubscriptions?: () => Promise<{ purchases: AppleBillingPurchase[] }>;
+  queryInAppProducts?: (opts: { productIds: string[] }) => Promise<{ products: PlayBillingProductInfo[] }>;
+  purchaseInAppProduct?: (opts: { productId: string }) => Promise<AppleBillingPurchase>;
+  finishTransaction?: (opts: { transactionId: string }) => Promise<{ ok: boolean; transactionId?: string }>;
+  queryUnfinishedConsumables?: (opts?: { productIds?: string[] }) => Promise<{ purchases: AppleBillingPurchase[] }>;
 }
 
 interface CapacitorGlobal {

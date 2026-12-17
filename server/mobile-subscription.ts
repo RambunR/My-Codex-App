@@ -54,7 +54,11 @@ function toPemCert(base64Der: string): string {
   return `-----BEGIN CERTIFICATE-----\n${lines.join('\n')}\n-----END CERTIFICATE-----`;
 }
 
-async function verifyAppleSignedTransaction(jws: string, requireAppleRoot: boolean): Promise<{
+async function verifyAppleSignedTransaction(
+  jws: string,
+  requireAppleRoot: boolean,
+  expectedProductId: string = MOBILE_SUBSCRIPTION_PRODUCT_ID,
+): Promise<{
   transactionId: string;
   originalTransactionId: string;
   productId: string;
@@ -131,8 +135,8 @@ async function verifyAppleSignedTransaction(jws: string, requireAppleRoot: boole
 
   assert(transactionId && originalTransactionId, 400, 'INVALID_APPLE_TRANSACTION', 'Apple transaction identifiers are missing.');
   assert(bundleId === MOBILE_APP_BUNDLE_ID, 400, 'INVALID_BUNDLE', 'Transaction does not match this app.');
-  assert(productId === MOBILE_SUBSCRIPTION_PRODUCT_ID, 400, 'INVALID_PRODUCT', 'Unsupported subscription product.');
-  assert(!revocationDate, 403, 'SUBSCRIPTION_REVOKED', 'This App Store subscription was refunded or revoked.');
+  assert(productId === expectedProductId, 400, 'INVALID_PRODUCT', 'Unsupported App Store product.');
+  assert(!revocationDate, 403, 'SUBSCRIPTION_REVOKED', 'This App Store purchase was refunded or revoked.');
   if (requireAppleRoot) {
     assert(environment === 'Production' || environment === 'Sandbox', 400, 'INVALID_APPLE_TRANSACTION', 'Unsupported App Store environment.');
   }
@@ -631,6 +635,109 @@ export function registerMobileSubscription(
       fee_percent: MOBILE_WALLET_FEE_PERCENT,
       currency: 'USD',
       packages: MOBILE_WALLET_PACKAGES,
+    });
+  });
+
+  app.get('/api/wallet/mobile/packages', (_req, res) => {
+    res.json({
+      fee_percent: MOBILE_WALLET_FEE_PERCENT,
+      currency: 'USD',
+      packages: MOBILE_WALLET_PACKAGES,
+    });
+  });
+
+  app.post('/api/wallet/apple/verify', requireAuth, rateLimit('wallet-apple-verify', 30, 60_000), async (req, res) => {
+    const body = z
+      .object({
+        productId: z.string().trim().min(1).max(120),
+        transactionId: z.string().trim().min(1).max(120),
+        originalTransactionId: z.string().trim().min(1).max(120).optional(),
+        signedTransactionInfo: z.string().trim().min(20).max(16_384).optional(),
+        environment: z.enum(['Production', 'Sandbox', 'Xcode']).optional(),
+      })
+      .parse(req.body);
+    const pkg = findMobileWalletPackage(body.productId);
+    assert(pkg, 400, 'INVALID_PRODUCT', 'Unsupported wallet funding package.');
+    if (config.production) {
+      assert(body.signedTransactionInfo, 400, 'INVALID_APPLE_TRANSACTION', 'Signed StoreKit 2 transaction proof is required.');
+    }
+
+    let txId = body.transactionId;
+    let origTxId = body.originalTransactionId || body.transactionId;
+    let environment = body.environment || 'Production';
+
+    if (body.signedTransactionInfo) {
+      const verified = await verifyAppleSignedTransaction(body.signedTransactionInfo, config.production, pkg.productId);
+      assert(verified.transactionId === body.transactionId, 400, 'INVALID_APPLE_TRANSACTION', 'Apple transaction identifier does not match signed payload.');
+      txId = verified.transactionId;
+      origTxId = verified.originalTransactionId;
+      environment = verified.environment as 'Production' | 'Sandbox' | 'Xcode';
+    }
+
+    const existing = one<{ user_id: string; net_usd_cents: number }>(
+      'SELECT user_id, net_usd_cents FROM apple_wallet_topups WHERE transaction_id=?',
+      txId,
+    );
+    if (existing) {
+      assert(existing.user_id === req.user!.id, 409, 'PURCHASE_ALREADY_LINKED', 'This App Store purchase was already credited to another account.');
+      res.json({
+        ok: true,
+        alreadyCredited: true,
+        gross_usd_cents: pkg.grossUsdCents,
+        fee_usd_cents: pkg.feeUsdCents,
+        credited_usd_cents: existing.net_usd_cents,
+        fee_percent: MOBILE_WALLET_FEE_PERCENT,
+        user: getUser(req.user!.id),
+      });
+      return;
+    }
+
+    const netMicros = pkg.netUsdCents * 10000;
+    const grossLabel = `US$${(pkg.grossUsdCents / 100).toFixed(2)}`;
+    const feeLabel = `US$${(pkg.feeUsdCents / 100).toFixed(2)}`;
+    const netLabel = `US$${(pkg.netUsdCents / 100).toFixed(2)}`;
+
+    const credited = transaction(() => {
+      const dupe = one<{ user_id: string }>(
+        'SELECT user_id FROM apple_wallet_topups WHERE transaction_id=?',
+        txId,
+      );
+      if (dupe) {
+        assert(dupe.user_id === req.user!.id, 409, 'PURCHASE_ALREADY_LINKED', 'This App Store purchase was already credited to another account.');
+        return false;
+      }
+      const acct = financeAccount(req.user!.id);
+      assert(acct && acct.wallet_micros <= Number.MAX_SAFE_INTEGER - netMicros, 409, 'BALANCE_LIMIT', 'This credit would exceed the supported wallet balance.');
+      run(
+        'INSERT INTO apple_wallet_topups (transaction_id, user_id, product_id, original_transaction_id, environment, gross_usd_cents, fee_usd_cents, net_usd_cents) VALUES (?,?,?,?,?,?,?,?)',
+        txId,
+        req.user!.id,
+        pkg.productId,
+        origTxId,
+        environment,
+        pkg.grossUsdCents,
+        pkg.feeUsdCents,
+        pkg.netUsdCents,
+      );
+      run(`UPDATE ${accountTable()} SET wallet_micros=wallet_micros+? WHERE ${accountIdColumn()}=?`, netMicros, req.user!.id);
+      addLedger(
+        req.user!.id,
+        'funding',
+        netMicros,
+        `apple-wallet:${txId.slice(0, 24)}`,
+        `App Store Wallet Funding · ${grossLabel} (10% phone commission fee -${feeLabel} → credited ${netLabel})`,
+      );
+      return true;
+    });
+
+    res.json({
+      ok: true,
+      alreadyCredited: !credited,
+      gross_usd_cents: pkg.grossUsdCents,
+      fee_usd_cents: pkg.feeUsdCents,
+      credited_usd_cents: pkg.netUsdCents,
+      fee_percent: MOBILE_WALLET_FEE_PERCENT,
+      user: getUser(req.user!.id),
     });
   });
 

@@ -1,12 +1,12 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { ArrowRight, Check, Crown, ExternalLink, RotateCcw, ShieldCheck, Sparkles, Wallet } from 'lucide-react';
+import { ArrowRight, Check, Crown, ExternalLink, Plus, RotateCcw, ShieldCheck, Sparkles, Wallet } from 'lucide-react';
 import { post, useApi } from '../api';
 import { useApp } from '../context';
 import { useI18n } from '../i18n';
 import { getAppleBilling, getPlayBilling, isIOSApp, isNativeApp, openExternalUrl } from '../native';
 import { Button, PageTitle } from '../ui';
-import { GooglePlayWalletPackages } from '../components/GooglePlayWalletPackages';
+import { MobileWalletPackages } from '../components/GooglePlayWalletPackages';
 import { usd } from '../../shared/config';
 import { MOBILE_SUBSCRIPTION_PRODUCT_ID, type MobileSubscriptionState } from '../../shared/mobile-subscription';
 
@@ -43,6 +43,7 @@ export function ShopPage() {
             ? '현재 잔액 확인, 모바일 패스 구독, 유료 드라마 충전 패키지를 한곳에서 이용하세요.'
             : 'Manage your balance, subscribe to Mobile Pass, or top up wallet funds to unlock paid dramas.',
     balanceLabel: isZhTW ? '目前錢包餘額' : isZhCN ? '当前钱包余额' : isJa ? '現在の残高' : isKo ? '현재 지갑 잔액' : 'Current Balance',
+    addFundingBtn: isZhTW ? '儲值加值' : isZhCN ? '钱包充值' : isJa ? 'チャージする' : isKo ? '지갑 충전' : 'Add Funding',
     historyLink: isZhTW ? '交易紀錄' : isZhCN ? '交易记录' : isJa ? '履歴' : isKo ? '거래 내역' : 'History',
     passTitle: isZhTW ? '靈映手機月費通行證' : isZhCN ? '灵映手机月费通行证' : isJa ? 'LingYing モバイルパス' : isKo ? 'LingYing 모바일 패스' : 'LingYing Mobile Pass',
     passPrice: isZhTW ? 'HK$88 / 月' : isZhCN ? 'HK$88 / 月' : isJa ? 'HK$88 / 月' : isKo ? 'HK$88 / 월' : 'HK$88 / month',
@@ -257,13 +258,26 @@ export function ShopPage() {
           </span>
           <span className="shop-status-pill">USD · 100% Synced</span>
         </div>
+        <div className="shop-balance-cta-row">
+          {native ? (
+            <a href="#shop-funding" className="button primary small shop-add-funding-btn">
+              <Plus size={15} />
+              {copy.addFundingBtn}
+            </a>
+          ) : (
+            <Link to="/wallet" className="button primary small shop-add-funding-btn">
+              <Plus size={15} />
+              {copy.addFundingBtn}
+            </Link>
+          )}
+        </div>
       </section>
 
       <section className="panel shop-pass-card">
         <div className="shop-pass-head">
           <div className="shop-pass-title-row">
             <span className="shop-mobile-pass-icon">
-              <img src="/images/mobile-pass-icon.png" alt="" width={48} height={48} />
+              <img src="/images/mobile-pass-icon.png?v=2" alt="" width={52} height={52} />
             </span>
             <div>
               <span className="mobile-pass-pill">
@@ -322,15 +336,10 @@ export function ShopPage() {
         )}
       </section>
 
-      {iosApp ? (
-        <section className="panel shop-web-wallet-cta">
-          <h2>{copy.iosWalletTitle}</h2>
-          <p className="muted">{copy.iosWalletBody}</p>
-        </section>
-      ) : native ? (
-        <GooglePlayWalletPackages />
+      {native ? (
+        <MobileWalletPackages id="shop-funding" />
       ) : (
-        <section className="panel shop-web-wallet-cta">
+        <section className="panel shop-web-wallet-cta" id="shop-funding">
           <h2>{isZhTW ? '網頁錢包儲值' : 'Web Wallet Top-Up'}</h2>
           <p className="muted">
             {isZhTW
@@ -339,7 +348,7 @@ export function ShopPage() {
           </p>
           <Link to="/wallet" className="button primary">
             <Wallet size={16} />
-            {isZhTW ? '前往錢包頁面' : 'Open Wallet'}
+            {copy.addFundingBtn}
           </Link>
         </section>
       )}

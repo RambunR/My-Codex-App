@@ -187,23 +187,23 @@ test('Google Play wallet funding packages apply 10% app fee, verify server-side,
   const buyer = await request('/api/auth/register', { name: 'Wallet Buyer', email: 'wallet-buyer@example.test', password }, '', 201);
   const thief = await request('/api/auth/register', { name: 'Token Thief', email: 'wallet-thief@example.test', password }, '', 201);
 
-  // Package catalog exposes US$25 -> US$22.50, US$50 -> US$45.00, US$100 -> US$90.00 (10% fee)
+  // Package catalog exposes US$20 -> US$18.00, US$50 -> US$45.00, US$99 -> US$89.10 (10% fee)
   const catalog = await request('/api/wallet/google-play/packages');
   assert.equal(catalog.data.fee_percent, MOBILE_WALLET_FEE_PERCENT);
   assert.equal(catalog.data.packages.length, 3);
   assert.deepEqual(
     catalog.data.packages.map((p: any) => [p.productId, p.grossUsdCents, p.feeUsdCents, p.netUsdCents]),
     [
-      ['lingying_wallet_25usd', 2500, 250, 2250],
+      ['lingying_wallet_20usd', 2000, 200, 1800],
       ['lingying_wallet_50usd', 5000, 500, 4500],
-      ['lingying_wallet_100usd', 10000, 1000, 9000],
+      ['lingying_wallet_99usd', 9900, 990, 8910],
     ],
   );
 
   // Fail closed without Play credentials/verifier
   setGooglePlayProductVerifierForTest(null);
   await request('/api/wallet/google-play/verify', {
-    productId: 'lingying_wallet_25usd',
+    productId: 'lingying_wallet_20usd',
     purchaseToken: 'forged-wallet-token-123456',
   }, buyer.cookie, 503);
 
@@ -217,30 +217,30 @@ test('Google Play wallet funding packages apply 10% app fee, verify server-side,
 
   // Reject forged token
   await request('/api/wallet/google-play/verify', {
-    productId: 'lingying_wallet_25usd',
+    productId: 'lingying_wallet_20usd',
     purchaseToken: 'invalid-wallet-token-000000',
   }, buyer.cookie, 400);
 
-  // Valid US$25 top-up credits exactly US$22.50 (22,500,000 micros)
+  // Valid US$20 top-up credits exactly US$18.00 (18,000,000 micros)
   const credited = await request('/api/wallet/google-play/verify', {
-    productId: 'lingying_wallet_25usd',
+    productId: 'lingying_wallet_20usd',
     purchaseToken: validTopUpToken,
   }, buyer.cookie);
   assert.equal(credited.data.ok, true);
-  assert.equal(credited.data.credited_usd_cents, 2250);
-  assert.equal(credited.data.user.wallet_micros, 22_500_000);
+  assert.equal(credited.data.credited_usd_cents, 1800);
+  assert.equal(credited.data.user.wallet_micros, 18_000_000);
 
   // Replay by same user is idempotent (does not double credit)
   const replay = await request('/api/wallet/google-play/verify', {
-    productId: 'lingying_wallet_25usd',
+    productId: 'lingying_wallet_20usd',
     purchaseToken: validTopUpToken,
   }, buyer.cookie);
   assert.equal(replay.data.alreadyCredited, true);
-  assert.equal(replay.data.user.wallet_micros, 22_500_000);
+  assert.equal(replay.data.user.wallet_micros, 18_000_000);
 
   // Replay by another user fails with 409
   await request('/api/wallet/google-play/verify', {
-    productId: 'lingying_wallet_25usd',
+    productId: 'lingying_wallet_20usd',
     purchaseToken: validTopUpToken,
   }, thief.cookie, 409);
 
@@ -314,4 +314,58 @@ test('Apple StoreKit 2 verification activates iOS subscription, blocks cross-acc
   assert.ok(adminList.data.subscribers.some((s: any) => s.user_id === iosViewer.data.user.id && s.provider === 'apple'));
   const revoked = await request(`/api/admin/mobile-subscription/users/${iosViewer.data.user.id}`, { active: false }, admin.cookie, 200);
   assert.equal(revoked.data.subscription.active, false);
+
+  // Apple StoreKit 2 consumable wallet funding ($20 -> $18.00, $99 -> $89.10 after 10% phone fee)
+  const appleWalletTx = 'apple-wallet-tx-' + randomUUID();
+  const prevProd2 = config.production;
+  config.production = true;
+  try {
+    await request('/api/wallet/apple/verify', {
+      productId: 'lingying_wallet_20usd',
+      transactionId: appleWalletTx,
+    }, iosViewer.cookie, 400);
+  } finally {
+    config.production = prevProd2;
+  }
+
+  // Reject unsupported amount (e.g. legacy $25)
+  await request('/api/wallet/apple/verify', {
+    productId: 'lingying_wallet_25usd',
+    transactionId: 'apple-wallet-bad-' + randomUUID(),
+  }, iosViewer.cookie, 400);
+
+  // Valid $20 Apple funding credits US$18.00 (18,000,000 micros)
+  const funded20 = await request('/api/wallet/apple/verify', {
+    productId: 'lingying_wallet_20usd',
+    transactionId: appleWalletTx,
+    originalTransactionId: appleWalletTx,
+    environment: 'Sandbox',
+  }, iosViewer.cookie, 200);
+  assert.equal(funded20.data.ok, true);
+  assert.equal(funded20.data.credited_usd_cents, 1800);
+  assert.equal(funded20.data.user.wallet_micros, 18_000_000);
+
+  // Idempotent replay does not double-credit
+  const fundedReplay = await request('/api/wallet/apple/verify', {
+    productId: 'lingying_wallet_20usd',
+    transactionId: appleWalletTx,
+  }, iosViewer.cookie, 200);
+  assert.equal(fundedReplay.data.alreadyCredited, true);
+  assert.equal(fundedReplay.data.user.wallet_micros, 18_000_000);
+
+  // Cross-account replay fails with 409
+  await request('/api/wallet/apple/verify', {
+    productId: 'lingying_wallet_20usd',
+    transactionId: appleWalletTx,
+  }, iosThief.cookie, 409);
+
+  // Valid $99 Apple funding credits US$89.10 (89,100,000 micros) -> total $107.10
+  const funded99 = await request('/api/wallet/apple/verify', {
+    productId: 'lingying_wallet_99usd',
+    transactionId: 'apple-wallet-tx99-' + randomUUID(),
+    environment: 'Sandbox',
+  }, iosViewer.cookie, 200);
+  assert.equal(funded99.data.ok, true);
+  assert.equal(funded99.data.credited_usd_cents, 8910);
+  assert.equal(funded99.data.user.wallet_micros, 107_100_000);
 });

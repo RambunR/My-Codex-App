@@ -263,7 +263,7 @@ export function MobilePass() {
           <div className="mobile-pass-price-wrap">
             <div className="mobile-pass-brand-row">
               <span className="mobile-pass-hero-icon">
-                <img src="/images/mobile-pass-icon.png" alt="" width={56} height={56} />
+                <img src="/images/mobile-pass-icon.png?v=2" alt="" width={56} height={56} />
               </span>
               <span className="mobile-pass-pill">
                 <Crown size={15} aria-hidden="true" />

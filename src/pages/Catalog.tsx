@@ -96,7 +96,7 @@ export function Home(){
       </Link>
     )}
     {isNativeApp()&&<Link to="/shop" className="mobile-pass-home-banner">
-      <span className="mobile-pass-home-icon"><img src="/images/mobile-pass-icon.png" alt="" width={44} height={44}/></span>
+      <span className="mobile-pass-home-icon"><img src="/images/mobile-pass-icon.png?v=2" alt="" width={44} height={44}/></span>
       <div>
         <strong>{locale==='zh-TW'?'手機月費通行證 · HK$88 / 月':locale==='zh-CN'?'手机月费通行证 · HK$88 / 月':locale==='ja'?'モバイルパス · HK$88 / 月':locale==='ko'?'모바일 패스 · HK$88 / 월':'Mobile Pass · HK$88 / month'}</strong>
         <small>{user?.mobile_subscription?.active?(locale==='zh-TW'?'會員生效中 · 前往商店查看點數與專屬片單':locale==='zh-CN'?'会员生效中 · 前往商店查看点数与专属片单':'Pass Active · Open Shop for wallet & exclusive dramas'):(locale==='zh-TW'?'本月專屬免費短劇，僅限手機 App 會員觀看 · 前往商店':locale==='zh-CN'?'本月专属免费短剧，仅限手机 App 会员观看 · 前往商店':'Watch this month’s curated dramas freely in the mobile app · Open Shop')}</small>
