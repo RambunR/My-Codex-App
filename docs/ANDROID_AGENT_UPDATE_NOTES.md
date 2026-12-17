@@ -7,11 +7,11 @@
 
 ---
 
-## Current Platform Sync Status (as of `2026-12-17 01:51 +08:00`)
+## Current Platform Sync Status (as of `2026-12-17 19:05 +08:00`)
 
 | Platform | Current Version | Last Updated (`+08:00`) | Status |
 |---|---|---|---|
-| **iOS App (`mobile/ios`)** | `1.2.5` (`CURRENT_PROJECT_VERSION = 11`) | `2026-12-17 01:51:00 +08:00` | Up to date with `main` (native Apple OAuth `mobile=1` handoff, persistent iOS login, StoreKit 2 Shop, Mobile Pass icon) |
+| **iOS App (`mobile/ios`)** | `1.2.5` (`CURRENT_PROJECT_VERSION = 11`) | `2026-12-17 19:05:00 +08:00` | **Uploaded to App Store Connect (`6847164600`) with 50 fresh v1.2.5 screenshots (5 iPhone + 5 iPad × 5 locales) & updated Product Page metadata** |
 | **Android App (`mobile/android`)** | `1.2.5` (`versionCode 11`) | `2026-12-16 00:42:42 +08:00` | **Needs `git pull` + `npm run build` + `npx cap sync android` for Mobile Pass icon, native Apple OAuth `mobile=1`, & shared UI updates** |
 | **Website / API (`lingyingdrama.com`)** | `1.2.5` web bundle · CF Worker `f243ba2e-3897-44df-9ed0-8a1ce9029d75` | `2026-12-17 01:50:59 +08:00` | **Live in production** (Apple mobile OAuth handoff + Mobile Pass icon live) |
 
@@ -37,6 +37,14 @@ After running `git pull origin main`:
 ---
 
 ## Chronological iOS & Shared UI Update Log
+
+### `2026-12-17 19:05:00 +08:00` — App Store Connect `v1.2.5` (Build `11`) Upload, 50 Fresh Screenshots & JSX Fix
+- **Targets:** iOS App (`1.2.5`, Build `11` on App Store Connect `6847164600`) + Shared UI (`src/pages/Catalog.tsx`) + iOS Listing (`mobile/release/ios-store-listing.json`, `marketing/store-listing/ios-2026-12-17/`)
+- **Key Changes:**
+  - Fixed a numeric `0` JSX render bug in `src/pages/Catalog.tsx` (`Boolean(user?.dramio_pass?.active || user?.publisher_active)`) that printed a stray `"0"` above the Home Mobile Pass banner on iOS for non-creators.
+  - Updated `mobile/release/ios-store-listing.json` for `v1.2.5` (Build `11`) across all 5 locales (`en-US`, `zh-Hant`, `zh-Hans`, `ja`, `ko`) with ASO-optimized search headers, Guideline 3.1.2 disclosures, and accurate `v1.2.5` review instructions.
+  - Generated and uploaded 50 fresh opaque RGB screenshots (5 iPhone `1290×2796` + 5 iPad `2048×2732` across 5 locales) featuring live `v1.2.5` UI captures, real drama covers, the new Mobile Pass phone+video icon, and the official LingYing App Icon anchored at the top-right corner of every slide.
+  - Archived and uploaded `v1.2.5` (Build `11`) to App Store Connect (`6847164600`) and updated the global `ios-store-listing` skill.
 
 ### `2026-12-17 01:51:00 +08:00` — Live Production Deploy (`f243ba2e-3897-44df-9ed0-8a1ce9029d75`) & Native Apple OAuth Handoff
 - **Targets:** Website / API (`https://lingyingdrama.com`) + iOS App (`1.2.5`, build `11`) + Shared Mobile UI

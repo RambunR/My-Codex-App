@@ -83,7 +83,7 @@ export function Home(){
         <ArrowUpRight className="creator-pass-home-arrow" size={17} aria-hidden="true"/>
       </button>
     )}
-    {isIOSApp()&&(user?.dramio_pass?.active||user?.publisher_active)&&(
+    {isIOSApp()&&Boolean(user?.dramio_pass?.active||user?.publisher_active)&&(
       <Link to="/studio" className="creator-pass-home-banner">
         <img className="creator-pass-banner-bg" src="/images/creator-pass-banner.jpg" alt="" aria-hidden="true"/>
         <span className="creator-pass-banner-scrim" aria-hidden="true"/>
