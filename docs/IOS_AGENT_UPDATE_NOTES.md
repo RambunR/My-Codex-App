@@ -7,13 +7,13 @@
 
 ---
 
-## Current Platform Sync Status (as of `2026-12-17 19:05 +08:00`)
+## Current Platform Sync Status (as of `2026-12-17 19:10 +08:00`)
 
 | Platform | Current Version | Build / Deploy Ref | Last Updated (`+08:00`) | Status |
 |---|---|---|---|---|
-| **Website / API (`lingyingdrama.com`)** | `1.2.5` web bundle | CF Worker `f243ba2e-3897-44df-9ed0-8a1ce9029d75` | `2026-12-17 01:50:59 +08:00` | Live in production (Apple mobile OAuth handoff + Mobile Pass icon live) |
-| **Android App (`mobile/android`)** | `1.2.5` (`versionCode 11`) | Commit `08b8a36` | `2026-12-16 00:42:42 +08:00` | See [ANDROID_AGENT_UPDATE_NOTES.md](./ANDROID_AGENT_UPDATE_NOTES.md) to sync Mobile Pass icon, Apple OAuth `mobile=1`, & shared UI updates |
-| **iOS App (`mobile/ios`)** | `1.2.5` (`CURRENT_PROJECT_VERSION = 11`) | Uploaded to App Store Connect (`6847164600`) | `2026-12-17 19:05:00 +08:00` | **Ready for App Review submission (`v1.2.5` Build `11` uploaded + 50 fresh screenshots + 5-locale Product Page metadata)** |
+| **Website / API (`lingyingdrama.com`)** | `1.2.6` web bundle | Worker `2dd5e943-eae8-44a7-bf92-868b00c0888a` | `2026-12-17 01:58:00 +08:00` | Live in production (Apple & Google mobile OAuth handoff, Mobile Pass icon, mobile toast centering fix) |
+| **Android App (`mobile/android`)** | `1.2.6` (`versionCode 12`) | Play `internal` + `alpha` (`editId 01859499174916987501`) | `2026-12-17 02:00:00 +08:00` | **Up to date with `main` — synced Mobile Pass icon, Apple OAuth `mobile=1`, 44px touch targets & safe-area rails, toast centering polish** |
+| **iOS App (`mobile/ios`)** | `1.2.5` (`CURRENT_PROJECT_VERSION = 11`) | Uploaded to App Store Connect (`6847164600`) | `2026-12-17 19:05:00 +08:00` | **Ready for App Review (`v1.2.5` Build `11` uploaded + 50 fresh screenshots + 5-locale Product Page metadata)** |
 
 ---
 
@@ -41,6 +41,15 @@
 ### `2026-12-17 19:05:00 +08:00` — App Store Connect `v1.2.5` (Build `11`) Upload & 50 Fresh Screenshots
 - **Targets:** iOS App (`1.2.5`, Build `11` on App Store Connect `6847164600`) + Shared UI (`src/pages/Catalog.tsx`) + iOS Listing (`mobile/release/ios-store-listing.json`, `marketing/store-listing/ios-2026-12-17/`)
 - **Summary:** Fixed stray `"0"` JSX render in `Catalog.tsx` on iOS, updated `v1.2.5` Product Page metadata across 5 locales, generated and uploaded 50 fresh screenshots (5 iPhone + 5 iPad per locale with top-right App Icon), archived and uploaded `v1.2.5` (Build `11`) to App Store Connect, and updated the global `ios-store-listing` skill.
+
+### `v1.2.6` (`versionCode 12`) — `2026-12-17 01:55:00 +08:00` · Android Sync of iOS Agent Updates + Mobile Toast Centering Fix
+- **Targets:** Android App (`1.2.6`, `versionCode 12`) + Website (`https://lingyingdrama.com`) + Shared CSS
+- **Cloudflare Worker Version ID:** `2dd5e943-eae8-44a7-bf92-868b00c0888a`
+- **Google Play Edit ID:** `01859499174916987501` (`internal` & `alpha` tracks, `status=completed`)
+- **Summary:**
+  - Pulled and synced all iOS agent updates (`23738c6`, `e9a3bc4`, `faf6356`) into Android: new amethyst-and-gold Mobile Pass icon (`public/images/mobile-pass-icon.png`), native Sign in with Apple `mobile=1` deep-link handoff, `44px` accessible touch targets on genre chips & `.poster-save`, safe-area horizontal rail padding, and `@media (prefers-reduced-motion: reduce)`.
+  - Fixed mobile `.toast-stack` horizontal offset in `src/native-app.css` (`left: 14px; right: 14px; transform: none;`) so transient welcome/status toasts sit cleanly centered below the sticky top bar.
+  - Built, signed, and published Android `1.2.6` (`versionCode 12`) to Google Play `internal` and `alpha` tracks, and updated the central shared test-link Google Doc.
 
 ### `2026-12-17 01:51:00 +08:00` — Live Production Deploy (`f243ba2e-3897-44df-9ed0-8a1ce9029d75`) & Native Apple OAuth Handoff
 - **Targets:** Website / API (`https://lingyingdrama.com`) + iOS App (`1.2.5`, build `11`) + Shared Mobile UI

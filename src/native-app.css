@@ -265,10 +265,13 @@
     object-position: center 20%;
   }
 
-  /* Keep mobile toasts cleanly below the sticky app top bar */
+  /* Keep mobile toasts cleanly centered below the sticky app top bar */
   .toast-stack {
     top: calc(64px + env(safe-area-inset-top));
     inset-inline: 14px;
+    left: 14px;
+    right: 14px;
+    transform: none;
     max-width: calc(100vw - 28px);
   }
 

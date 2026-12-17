@@ -7,19 +7,19 @@
 
 ---
 
-## Current Platform Sync Status (as of `2026-12-17 19:05 +08:00`)
+## Current Platform Sync Status (as of `2026-12-17 19:10 +08:00`)
 
 | Platform | Current Version | Last Updated (`+08:00`) | Status |
 |---|---|---|---|
 | **iOS App (`mobile/ios`)** | `1.2.5` (`CURRENT_PROJECT_VERSION = 11`) | `2026-12-17 19:05:00 +08:00` | **Uploaded to App Store Connect (`6847164600`) with 50 fresh v1.2.5 screenshots (5 iPhone + 5 iPad × 5 locales) & updated Product Page metadata** |
-| **Android App (`mobile/android`)** | `1.2.5` (`versionCode 11`) | `2026-12-16 00:42:42 +08:00` | **Needs `git pull` + `npm run build` + `npx cap sync android` for Mobile Pass icon, native Apple OAuth `mobile=1`, & shared UI updates** |
-| **Website / API (`lingyingdrama.com`)** | `1.2.5` web bundle · CF Worker `f243ba2e-3897-44df-9ed0-8a1ce9029d75` | `2026-12-17 01:50:59 +08:00` | **Live in production** (Apple mobile OAuth handoff + Mobile Pass icon live) |
+| **Android App (`mobile/android`)** | `1.2.6` (`versionCode 12`) | `2026-12-17 01:55:00 +08:00` | **Synced Mobile Pass icon, Apple OAuth `mobile=1`, 44px HIG/M3 polish; published to Google Play Internal & Alpha (optional pull for `Catalog.tsx` iOS `Boolean(...)` fix)** |
+| **Website / API (`lingyingdrama.com`)** | `1.2.6` web bundle (`2dd5e943-eae8-44a7-bf92-868b00c0888a`) | `2026-12-17 01:58:00 +08:00` | **Live in production** |
 
 ---
 
 ## Action Checklist for the Windows / Android Agent
 
-After running `git pull origin main`:
+All `2026-12-17` iOS & shared mobile UI updates (`23738c6`, `e9a3bc4`, `faf6356`) are now merged, synced into `mobile/android/`, tested, built as **`1.2.6` (`versionCode 12`)**, and published to Google Play Internal Testing (and Alpha).
 
 1. **Sync New Mobile Pass Icon Assets into Android (`mobile/android/`):**
    - Run `npm run build` and `cd mobile && npx cap sync android` so the new amethyst-and-gold smartphone + video play icon is bundled into `mobile/android/app/src/main/assets/public/images/mobile-pass-icon.png`:
