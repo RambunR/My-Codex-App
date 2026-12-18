@@ -7,11 +7,11 @@
 
 ---
 
-## Current Platform Sync Status (as of `2026-12-18 18:56 +08:00`)
+## Current Platform Sync Status (as of `2026-12-18 19:03 +08:00`)
 
 | Platform | Current Version | Last Updated (`+08:00`) | Status |
 |---|---|---|---|
-| **iOS App (`mobile/ios`)** | `1.2.6` (`CURRENT_PROJECT_VERSION = 12`, `cap sync ios` updated) | `2026-12-18 18:56:00 +08:00` | **Build `12` live on TestFlight (`Internal Team`); App Store Connect (`6847164600`) renamed to `LingYing - Watch Drama Freely` (zero `"Original"` wording); `mobile/ios` synced via `cap sync ios` with My List unlocked series & fullscreen auto-fade episode controls** |
+| **iOS App (`mobile/ios`)** | `1.2.6` (`CURRENT_PROJECT_VERSION = 13`) | `2026-12-18 19:02:32 +08:00` | **Build `13` (`1.2.6`) archived & uploaded to App Store Connect (`6847164600`) for TestFlight `Internal Team` (includes My List unlocked series, fullscreen auto-fade episode controls, and `LingYing - Watch Drama Freely` 5-locale listing)** |
 | **Android App (`mobile/android`)** | `1.2.7` (`versionCode 13`) | `2026-12-18 18:39:00 +08:00` | **Published `v1.2.7` to Closed Testing (`alpha`) & `internal`; next sync should pull My List unlocked series, fullscreen auto-fade episode controls, and updated `LingYing - Watch Drama Freely` `store-listing.json`** |
 | **Website / API (`lingyingdrama.com`)** | `1.2.7+` web bundle (`e54ce80d-16e4-4e05-b50f-7bd075f53e3d`) | `2026-12-18 18:56:00 +08:00` | **Live in production on Cloudflare Workers (`GET /api/series?unlocked=true`, My List unlocked series, fullscreen auto-fade episode controls)** |
 
