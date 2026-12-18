@@ -22,7 +22,7 @@ function openingSuggestion(suggestions:Series[]){
 
 /** One active slide keeps links, artwork and metadata together. Rotation stops
  * while a visitor is reading or interacting, and never runs in reduced motion. */
-export function SuggestedHero({suggestions,fallback}:{suggestions:Series[];fallback?:Series}){
+export function SuggestedHero({suggestions,fallback,continueIds}:{suggestions:Series[];fallback?:Series;continueIds?:ReadonlySet<string>}){
   const{t,locale}=useI18n();
   const[openingId]=useState(()=>openingSuggestion(suggestions));
   const[activeId,setActiveId]=useState<string|null>(null),[phase,setPhase]=useState<Phase>('idle');
@@ -131,6 +131,9 @@ export function SuggestedHero({suggestions,fallback}:{suggestions:Series[];fallb
   },[hero?.id,hero?.title,hero?.description,locale]);
   if(!hero)return null;
   const suggested=suggestions.some(series=>series.id===hero.id);
+  const isContinuing=Boolean(continueIds?.has(hero.id));
+  const primaryTo=isContinuing?`/series/${hero.id}`:(hero.first_episode_id?`/watch/${hero.id}/${hero.first_episode_id}`:`/series/${hero.id}`);
+  const primaryLabel=t(isContinuing?'continueWatching':'watchNow');
   return <section className={`hero hero-bounded hero-${hero.genres[0]} ${hero.demo===1?'':'hero-user-artwork'}`} aria-label={hero.title} data-suggested-carousel={suggestions.length>1?'true':'false'} data-carousel-phase={phase} data-autoplay={rotating?'running':'paused'}
     onPointerMove={updatePointerPause}
     onPointerLeave={event=>{if(event.pointerType!=='touch')setHoverPaused(false);}}
@@ -143,7 +146,7 @@ export function SuggestedHero({suggestions,fallback}:{suggestions:Series[];fallb
     <div ref={heroCopyRef} className={`hero-copy${heroScroll.copyOverflow?' is-scrollable':''}`} tabIndex={heroScroll.copyOverflow?0:undefined} role="group" aria-label={t('aboutSeries')} inert={phase!=='idle'} aria-hidden={phase!=='idle'?true:undefined}>
       <div className="hero-story-meta"><div className="spotlight"><span/>{t(suggested?'suggestedByLingYing':'newReleases')}</div><div className="hero-pills"><span>{t(`genre_${hero.genres[0]}` as Key)}</span><i/><span>{spokenLanguageName(hero.language,locale)}</span><i/><span>{hero.episode_count} {t('episodes')}</span></div></div>
       <h2 className={seriesTitleClass(hero.language)}><Link to={`/series/${hero.id}`}>{hero.title}</Link></h2>
-      <div className="hero-buttons"><Link className="button hero-play" to={hero.first_episode_id?`/watch/${hero.id}/${hero.first_episode_id}`:`/series/${hero.id}`}><Play size={17} fill="currentColor"/>{t('watchNow')}</Link><Link className="button hero-details" to={`/series/${hero.id}`}><Plus size={19}/>{t('aboutSeries')}</Link></div>
+      <div className="hero-buttons"><Link className="button hero-play" data-hero-action={isContinuing?'continue':'watch'} to={primaryTo}><Play size={17} fill="currentColor"/>{primaryLabel}</Link><Link className="button hero-details" to={`/series/${hero.id}`}><Plus size={19}/>{t('aboutSeries')}</Link></div>
       <div className="hero-synopsis-wrap"><div ref={synopsisRef} className="hero-synopsis" tabIndex={0} role="region" aria-label={t('description')} onScroll={measureHeroScroll}><p>{hero.description}</p></div>{heroScroll.synopsisMore&&<span className="hero-synopsis-more" aria-hidden="true"><ChevronDown size={15}/></span>}</div>
       {hero.free_episodes>0&&<span className="hero-free"><span className="free-dot"/>{t('freeAccess')}</span>}
     </div>

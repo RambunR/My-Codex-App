@@ -7,13 +7,13 @@
 
 ---
 
-## Current Platform Sync Status (as of `2026-12-18 19:14 +08:00`)
+## Current Platform Sync Status (as of `2026-12-18 19:56 +08:00`)
 
 | Platform | Current Version | Last Updated (`+08:00`) | Status |
 |---|---|---|---|
-| **iOS App (`mobile/ios`)** | `1.2.6` (`CURRENT_PROJECT_VERSION = 13`) | `2026-12-18 19:02:32 +08:00` | **Build `13` (`1.2.6`) archived & uploaded to App Store Connect (`6847164600`) for TestFlight `Internal Team` (includes My List unlocked series, fullscreen auto-fade episode controls, and `LingYing - Watch Drama Freely` 5-locale listing)** |
-| **Android App (`mobile/android`)** | `1.2.8` (`versionCode 14`) | `2026-12-18 19:13:29 +08:00` | **Up to date with `main` (`39b518e`) — synced My List unlocked series, fullscreen auto-fade episode controls, and updated 5-locale `LingYing - Watch Drama Freely` Play Store listing; published to Closed Testing (`alpha`) & `internal` (`editId 16249876917913333513`)** |
-| **Website / API (`lingyingdrama.com`)** | `1.2.8` web bundle (`e54ce80d-16e4-4e05-b50f-7bd075f53e3d`) | `2026-12-18 18:56:00 +08:00` | **Live in production on Cloudflare Workers (`GET /api/series?unlocked=true`, My List unlocked series, fullscreen auto-fade episode controls)** |
+| **iOS App (`mobile/ios`)** | `1.2.6` (`CURRENT_PROJECT_VERSION = 13`) | `2026-12-18 19:02:32 +08:00` | **Build `13` (`1.2.6`) on TestFlight; next sync can pull Discover Home smart promotions (`Continue watching` → `/series/:id`, skip finished series)** |
+| **Android App (`mobile/android`)** | `1.2.9` (`versionCode 15`) | `2026-12-18 19:55:43 +08:00` | **Up to date with `main` — Discover Home avoids promoting finished series, shows `Continue watching` → `/series/:id` for watched-but-unfinished promotions; published to Closed Testing (`alpha`) & `internal` (`editId 10657869908011832399`)** |
+| **Website / API (`lingyingdrama.com`)** | `1.2.9` web bundle (`e7143b85-1260-44b4-b088-651cc662fa9b`) | `2026-12-18 19:53:00 +08:00` | **Live in production on Cloudflare Workers (`GET /api/history` series completion + Discover Home smart promotions)** |
 
 ---
 

@@ -371,10 +371,28 @@ export function createApp() {
     run("INSERT INTO progress (user_id,episode_id,seconds) VALUES (?,?,?) ON CONFLICT(user_id,episode_id) DO UPDATE SET seconds=excluded.seconds,updated_at=datetime('now')",req.user!.id,id(req),Math.min(seconds,e.duration)); res.json({ ok:true });
   });
   app.get('/api/history', requireAuth, (req,res) => {
+    const uid = req.user!.id;
     const rows=all(`SELECT s.*,u.name AS creator_name,e.id AS episode_id,e.number AS episode_number,${episodeDurationSql('e')} AS duration,p.seconds,p.updated_at AS watched_at,
-      (SELECT COUNT(*) FROM episodes ep WHERE ep.series_id=s.id) AS episode_count,(SELECT COUNT(*) FROM saves sv WHERE sv.series_id=s.id) AS saves
-      FROM progress p JOIN episodes e ON e.id=p.episode_id JOIN series s ON s.id=e.series_id JOIN users u ON u.id=s.creator_id WHERE p.user_id=? AND s.status='published' AND ${publicSeriesAllowedSql('s')} ORDER BY p.updated_at DESC LIMIT 50`,req.user!.id);
-    const seen=new Set(); res.json({ history: rows.filter(s=>{if(seen.has(s.id))return false;seen.add(s.id);return true;}).map(s=>serializeSeries(s,req.user!.id)) });
+      (SELECT COUNT(*) FROM episodes ep WHERE ep.series_id=s.id) AS episode_count,
+      (SELECT COUNT(*) FROM saves sv WHERE sv.series_id=s.id) AS saves,
+      (SELECT COUNT(DISTINCT pw.episode_id) FROM progress pw JOIN episodes ew ON ew.id=pw.episode_id WHERE pw.user_id=? AND ew.series_id=s.id AND pw.seconds>0) AS watched_episodes,
+      (SELECT COUNT(DISTINCT pf.episode_id) FROM progress pf JOIN episodes ef ON ef.id=pf.episode_id WHERE pf.user_id=? AND ef.series_id=s.id AND ${episodeDurationSql('ef')}>0 AND pf.seconds>=MAX(1,${episodeDurationSql('ef')}-3)) AS finished_episodes,
+      EXISTS(SELECT 1 FROM progress pl JOIN episodes el ON el.id=pl.episode_id WHERE pl.user_id=? AND el.series_id=s.id AND el.number=(SELECT MAX(em.number) FROM episodes em WHERE em.series_id=s.id) AND ${episodeDurationSql('el')}>0 AND pl.seconds>=MAX(1,${episodeDurationSql('el')}-3)) AS last_episode_finished
+      FROM progress p JOIN episodes e ON e.id=p.episode_id JOIN series s ON s.id=e.series_id JOIN users u ON u.id=s.creator_id
+      WHERE p.user_id=? AND s.status='published' AND ${publicSeriesAllowedSql('s')}
+        AND p.rowid=(SELECT p2.rowid FROM progress p2 JOIN episodes e2 ON e2.id=p2.episode_id WHERE p2.user_id=p.user_id AND e2.series_id=s.id ORDER BY p2.updated_at DESC,e2.number DESC,p2.rowid DESC LIMIT 1)
+      ORDER BY p.updated_at DESC,p.rowid DESC LIMIT 50`,uid,uid,uid,uid);
+    res.json({
+      history: rows.map(s=>{
+        const episodeCount=Number(s.episode_count)||0;
+        const watchedEpisodes=Number(s.watched_episodes)||0;
+        const finishedEpisodes=Number(s.finished_episodes)||0;
+        const lastEpisodeFinished=Boolean(s.last_episode_finished);
+        const seriesCompleted=episodeCount>0&&(finishedEpisodes>=episodeCount||lastEpisodeFinished);
+        const {last_episode_finished:_lef,...rest}=s;
+        return {...serializeSeries(rest,uid),watched_episodes:watchedEpisodes,finished_episodes:finishedEpisodes,series_completed:seriesCompleted};
+      }),
+    });
   });
   app.get('/api/wallet', requireAuth, (req,res) => res.json({ user: getUser(req.user!.id), ledger: all(`SELECT l.*,p.amount_cents AS payment_amount_cents,p.currency AS payment_currency FROM ${ledgerTable()} l LEFT JOIN ${paymentTable()} p ON p.id=l.reference_id AND p.user_id=l.user_id AND p.kind='activation' WHERE l.user_id=? ORDER BY l.created_at DESC,l.rowid DESC LIMIT 100`,req.user!.id), payments: all(`SELECT id,kind,amount_cents,currency,status,created_at FROM ${paymentTable()} WHERE user_id=? ORDER BY created_at DESC LIMIT 30`,req.user!.id) }));
   app.post('/api/payments/promotion/quote',requireAuth,rateLimit('promotion-quote',30,60_000),(req,res)=>{

@@ -81,6 +81,16 @@ export interface Series {
   taken_down?: boolean; moderation_reason?: string; moderated_at?: string;
   mobile_subscription_free?: boolean;
 }
+export interface HistorySeries extends Series {
+  episode_id: string;
+  episode_number: number;
+  duration: number;
+  seconds: number;
+  watched_at: string;
+  watched_episodes?: number;
+  finished_episodes?: number;
+  series_completed?: boolean;
+}
 export interface Episode { id: string; series_id: string; title: string; number: number; duration: number; bytes: number; free: boolean; unlocked: boolean; cover?: string; views?: number; progress_seconds?: number; progress_updated_at?: string }
 export const usd = (micros: number) => new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(micros / USD_MICROS);
 export const bytes = (n: number) => n >= 1024 ** 3 ? `${(n / 1024 ** 3).toFixed(2)} GB` : `${(n / 1024 ** 2).toFixed(1)} MB`;

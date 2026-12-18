@@ -1,7 +1,7 @@
 {
-  "en-US": "LingYing v1.2.8:\n• My List now includes an Unlocked Series tab & inline section showing every drama you've unlocked with live episode counts\n• Fullscreen vertical player controls auto-fade cleanly after 2.5s of playback and reappear on tap\n• Synced LingYing - Watch Drama Freely store metadata across all 5 languages",
-  "zh-TW": "靈映（LingYing v1.2.8）：\n• 「我的片單」新增「已解鎖劇集」分頁與區塊，即時顯示您已解鎖的劇集與集數標記\n• 全螢幕豎屏播放器的劇集切換與倍速列於播放 2.5 秒後自動淡出，點擊畫面即可喚出\n• 同步更新 5 種語言的「靈映 - 自由追劇」商店資訊",
-  "zh-CN": "灵映（LingYing v1.2.8）：\n• 「我的片单」新增「已解锁剧集」分页与区块，实时显示您已解锁的剧集与集数标记\n• 全屏竖屏播放器的剧集切换与倍速栏在播放 2.5 秒后自动淡出，轻点画面即可唤出\n• 同步更新 5 种语言的「灵映 - 自由追剧」商店信息",
-  "ja-JP": "LingYing v1.2.8：\n• マイリストに「解放済み作品」タブと一覧を追加し、解放済みエピソード数を表示\n• フルスクリーン再生中のエピソード操作・倍速バーが2.5秒後に自動フェードアウトし、タップで再表示\n• 5言語の「LingYing - 自由にドラマ視聴」ストア情報を更新",
-  "ko-KR": "LingYing v1.2.8:\n• 내 목록에 '잠금 해제한 시리즈' 탭과 목록을 추가해 해제한 회차 수를 한눈에 확인\n• 전체 화면 세로 재생 시 회차 이동·배속 컨트롤이 2.5초 후 자동 페이드아웃되고 탭하면 다시 표시\n• 5개 언어의 'LingYing - 자유롭게 드라마 감상' 스토어 정보 업데이트"
+  "en-US": "LingYing v1.2.9:\n• Smarter Discover Home promotions: avoids promoting series you've already finished watching whenever unfinished dramas are available\n• In-progress promoted dramas now show 'Continue watching' instead of 'Watch now' and open straight to the series page\n• Improved watch history deduplication and automatic episode-completion tracking",
+  "zh-TW": "靈映（LingYing v1.2.9）：\n• 探索首頁推薦升級：優先推薦尚未看完的短劇，盡量不再重複推薦您已全劇追完的作品\n• 已開始觀看但尚未追完的精選推薦將自動顯示「繼續觀看」，點擊直達該劇詳情頁\n• 優化觀看紀錄去重與劇集完播進度紀錄",
+  "zh-CN": "灵映（LingYing v1.2.9）：\n• 探索首页推荐升级：优先推荐尚未看完的短剧，尽量不再重复推荐您已全剧追完的作品\n• 已开始观看但尚未追完的精选推荐将自动显示「继续观看」，点击直达该剧详情页\n• 优化观看记录去重与剧集完播进度记录",
+  "ja-JP": "LingYing v1.2.9：\n• ホームのおすすめ表示を改善し、視聴完了済みの作品はなるべく重複おすすめしないよう最適化\n• 視聴途中で未完のおすすめ作品は「続きを見る」表示に切り替わり、タップで作品ページへ直行\n• 視聴履歴の重複整理と最終話の完走判定を強化",
+  "ko-KR": "LingYing v1.2.9:\n• 발견 홈 추천 개선: 이미 정주행을 마친 시리즈는 가급적 중복 추천하지 않도록 최적화\n• 시청 중이지만 아직 끝까지 보지 않은 추천작은 '이어보기' 버튼으로 표시되며 탭하면 해당 시리즈 페이지로 바로 이동\n• 시청 기록 중복 정리 및 완주 상태 감지 개선"
 }

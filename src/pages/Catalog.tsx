@@ -10,7 +10,8 @@ import { useApp } from '../context';
 import { useI18n,type Key } from '../i18n';
 import {spokenLanguageName,spokenLanguageOptions} from '../spoken-language-locales';
 import { PageTitle,SeriesCard,SectionHeading,Loading,ErrorState,Empty,AuthGate,Avatar,BackLink,SeriesEngagement,engagementCount } from '../ui';
-import { type Series,type Episode,usd } from '../../shared/config';
+import { type Series,type Episode,type HistorySeries,usd } from '../../shared/config';
+import { preferUnfinishedSeries,selectHeroPromotions,summarizeWatchHistory } from '../../shared/home-promotions';
 import { STANDARD_GENRES,STORY_THEMES,SERIES_FORMATS,CREATION_TYPES } from '../../shared/taxonomy';
 import {CoverArtwork,CoverThumbnail,coverFrameStyle,CoverWatermark} from '../components/CoverArtwork';
 import {SuggestedHero} from '../components/SuggestedHero';
@@ -39,14 +40,18 @@ export function Home(){
   const[genre,setGenre]=useState('all');const all=data?.series||[];
   useSearchMetadata(staticSearchDocument('/',searchClientOrigin(),all.map(searchSeriesFromPublic)));
   const featured=useApi<{series:Series[]}>('/api/series?featured=true');
+  const history=useApi<{history:HistorySeries[]}>(user?'/api/history':undefined);
+  const { finishedIds, inProgressIds, inProgressHistory } = summarizeWatchHistory(history.data?.history||[]);
   const highlights=(featured.data?.series??all).filter(series=>series.featured===1&&series.episode_count>0);
-  const heroAvailable=highlights.length>0||all.length>0;
-  const heroLoading=(featured.loading&&!featured.data)||(loading&&!heroAvailable);
+  const heroPromo=selectHeroPromotions(highlights,all,finishedIds);
+  const heroAvailable=heroPromo.suggestions.length>0||Boolean(heroPromo.fallback);
+  const historyLoading=Boolean(user&&history.loading&&!history.data&&!history.error);
+  const heroLoading=(featured.loading&&!featured.data)||(loading&&!heroAvailable)||historyLoading;
   const heroError=error??featured.error;
   const filtered=all.filter(s=>genre==='all'||(genre==='ai'?s.creation_type!=='human':genre==='animation'?s.format==='animation'||s.format==='anime-donghua'||s.format==='motion-comic'||s.genres.includes('animation'):s.genres.includes(genre)));
-  const history=useApi<{history:Series[]}>(user?'/api/history':undefined);
+  const promotedFiltered=preferUnfinishedSeries(filtered,finishedIds);
   const mobileSub=useApi<{month?:string;included_count:number;series:Series[]}>('/api/mobile-subscription');
-  const mobileExclusiveSeries=(mobileSub.data?.series||[]).slice(0,20);
+  const mobileExclusiveSeries=preferUnfinishedSeries(mobileSub.data?.series||[],finishedIds).slice(0,20);
   const mobileSectionTitle=locale==='zh-TW'?'本月手機會員專屬免費短劇':locale==='zh-CN'?'本月手机会员专属免费短剧':locale==='ja'?'今月のモバイル会員限定・無料ドラマ':locale==='ko'?'이달의 모바일 구독 전용 무료 드라마':"This Month's Free Mobile-Exclusive Dramas";
   const mobileSectionDesc=locale==='zh-TW'?'每月精選 20 部免費短劇，僅限手機 App 月費會員（HK$88/月）免費觀看':locale==='zh-CN'?'每月精选 20 部免费短剧，仅限手机 App 月费会员（HK$88/月）免费观看':locale==='ja'?'モバイルパス（月額HK$88）会員限定の今月の無料対象作品':locale==='ko'?'모바일 패스(월 HK$88) 앱 구독 회원 전용 이달의 무료 드라마':'Curated monthly lineup free exclusively in the mobile app for HK$88/mo subscribers';
   const creatorPassEyebrow=locale==='zh-TW'?'創作者通行證':locale==='zh-CN'?'创作者通行证':locale==='ja'?'クリエイターパス':locale==='ko'?'크리에이터 패스':'CREATOR PASS';
@@ -69,7 +74,7 @@ export function Home(){
       </Link>
     )}
     <div className="home-heading"><div><span className="eyebrow"><span className="tiny-dot"/>{t('heroEyebrow')}</span><h1>{t('heroTitle').replace('\n',' ')}</h1></div><span className="home-heading-note"><Globe2 size={15}/>{t('worldTitle')}</span></div>
-    {heroLoading?<div className="hero hero-bounded skeleton"/>:heroAvailable?<SuggestedHero suggestions={highlights} fallback={all[0]}/>:heroError?<ErrorState error={heroError} retry={()=>{refresh();featured.refresh();}}/>:<Empty title={t('noResults')} action={<Link to="/studio" className="button primary">{t('startCreating')}</Link>}/>}
+    {heroLoading?<div className="hero hero-bounded skeleton"/>:heroAvailable?<SuggestedHero suggestions={heroPromo.suggestions} fallback={heroPromo.fallback} continueIds={inProgressIds}/>:heroError?<ErrorState error={heroError} retry={()=>{refresh();featured.refresh();}}/>:<Empty title={t('noResults')} action={<Link to="/studio" className="button primary">{t('startCreating')}</Link>}/>}
     <div className="genre-bar" role="group" aria-label={t('genre')}>{['all','romance','romantic-comedy','fantasy','thriller','drama','comedy','sci-fi','animation','ai'].map(g=><button key={g} className={genre===g?'active':''} aria-pressed={genre===g} onClick={()=>setGenre(g)}>{g==='ai'&&<Sparkles size={14}/>} {t(g==='ai'?'aiStories':g==='all'?'all':g==='animation'?formatKey(g):genreKey(g))}</button>)}<Link to="/browse" className="genre-more" aria-label={t('allGenres')}><SlidersHorizontal size={17}/></Link></div>
     {isNativeApp()&&!isIOSApp()&&(
       <button type="button" className="creator-pass-home-banner" onClick={()=>void openExternalUrl('https://lingyingdrama.com/studio')}>
@@ -103,7 +108,7 @@ export function Home(){
       </div>
       <ArrowRight size={17} aria-hidden="true"/>
     </Link>}
-    {history.data?.history.length?<section className="catalog-section"><SectionHeading title={t('continueWatching')} link="/library?tab=history"/><div className="continue-grid">{history.data.history.slice(0,6).map((s:any)=><Link key={s.id} to={`/watch/${s.id}/${s.episode_id}`} className="continue-card"><CoverThumbnail src={s.cover} alt={s.title} loading="lazy"/><div><small>{t('episode')} {s.episode_number} · {formatClock(s.seconds)} / {formatClock(s.duration)}</small><h3 className={seriesTitleClass(s.language)}>{s.title}</h3><div className="progress-line"><span style={{width:`${Math.min(100,s.duration>0?s.seconds/s.duration*100:0)}%`}}/></div></div><span className="continue-play"><Play size={17} fill="currentColor"/></span></Link>)}</div></section>:null}
+    {inProgressHistory.length?<section className="catalog-section"><SectionHeading title={t('continueWatching')} link="/library?tab=history"/><div className="continue-grid">{inProgressHistory.slice(0,6).map(s=><Link key={s.id} to={`/watch/${s.id}/${s.episode_id}`} className="continue-card"><CoverThumbnail src={s.cover} alt={s.title} loading="lazy"/><div><small>{t('episode')} {s.episode_number} · {formatClock(s.seconds)} / {formatClock(s.duration)}</small><h3 className={seriesTitleClass(s.language)}>{s.title}</h3><div className="progress-line"><span style={{width:`${Math.min(100,s.duration>0?s.seconds/s.duration*100:0)}%`}}/></div></div><span className="continue-play"><Play size={17} fill="currentColor"/></span></Link>)}</div></section>:null}
     <section className="catalog-section mobile-exclusive-section">
       <SectionHeading title={mobileSectionTitle} description={mobileSectionDesc} link="/mobile-pass">
         <span className="section-tag mobile-exclusive-tag"><Crown size={13}/>{mobileSub.data?.month||new Date().toISOString().slice(0,7)} · {mobileExclusiveSeries.length} / 20</span>
@@ -117,9 +122,9 @@ export function Home(){
         </div>
       )}
     </section>
-    <section className="catalog-section"><SectionHeading title={t('trending')} link="/browse?sort=popular"><span className="section-tag"><Flame size={13}/>{t('justAdded')}</span></SectionHeading>{loading?<div className="poster-grid">{Array.from({length:6},(_,i)=><div className="poster skeleton" key={i}/>)}</div>:filtered.length?<div className="poster-grid">{filtered.slice(0,6).map((s,i)=><SeriesCard series={s} key={s.id} rank={i+1}/>)}</div>:<Empty title={t('noResults')} action={<button className="button secondary" onClick={()=>setGenre('all')}>{t('clearFilters')}</button>}/>}</section>
+    <section className="catalog-section"><SectionHeading title={t('trending')} link="/browse?sort=popular"><span className="section-tag"><Flame size={13}/>{t('justAdded')}</span></SectionHeading>{loading?<div className="poster-grid">{Array.from({length:6},(_,i)=><div className="poster skeleton" key={i}/>)}</div>:promotedFiltered.length?<div className="poster-grid">{promotedFiltered.slice(0,6).map((s,i)=><SeriesCard series={s} key={s.id} rank={i+1}/>)}</div>:<Empty title={t('noResults')} action={<button className="button secondary" onClick={()=>setGenre('all')}>{t('clearFilters')}</button>}/>}</section>
     <section className="story-banner"><div className="story-banner-symbol"><Clapperboard size={27}/><Sparkles size={18}/></div><div><span className="eyebrow">{t('aiStories')} & {t('originals')}</span><h2>{t('aiWelcome')}</h2><p>{t('aiWelcomeBody')}</p></div><Link to="/studio" className="button secondary">{t('startCreating')}<ArrowUpRight size={16}/></Link></section>
-    <section className="catalog-section"><SectionHeading title={t('newReleases')} link="/browse?sort=new"/>{filtered.length>0&&<div className="poster-grid">{[...filtered].sort((a,b)=>b.created_at.localeCompare(a.created_at)).slice(filtered.length>6?6:0,filtered.length>6?12:6).map(s=><SeriesCard series={s} key={s.id}/>)}</div>}</section>
+    <section className="catalog-section"><SectionHeading title={t('newReleases')} link="/browse?sort=new"/>{promotedFiltered.length>0&&<div className="poster-grid">{[...promotedFiltered].sort((a,b)=>b.created_at.localeCompare(a.created_at)).slice(promotedFiltered.length>6?6:0,promotedFiltered.length>6?12:6).map(s=><SeriesCard series={s} key={s.id}/>)}</div>}</section>
     <div className="world-banner"><span className="world-globe">✳</span><div><span className="eyebrow">EN · 繁 · 简 · 日本語 · 한국어 · हिन्दी · +15</span><h2>{t('worldTitle')}<span>.</span></h2><p>{t('worldBody')}</p></div><Link to="/browse" className="round-arrow" aria-label={t('explore')}><ArrowUpRight size={25}/></Link></div>
   </div>;
 }

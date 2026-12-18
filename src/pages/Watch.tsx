@@ -138,7 +138,11 @@ export function Watch(){
   };
   const episodeLink=(event:MouseEvent<HTMLAnchorElement>,target:Episode)=>{if(event.button===0&&!event.metaKey&&!event.ctrlKey&&!event.shiftKey&&!event.altKey){event.preventDefault();selectEpisode(target);}};
   const ended=()=>{
-    if(!matchesMedia()||boundMedia.current!==epoch)return;saveProgress();flushProgress(true);
+    if(!matchesMedia()||boundMedia.current!==epoch)return;
+    const snapshot=progress.current;
+    if(snapshot?.key===epoch){snapshot.seconds=Math.max(snapshot.seconds,snapshot.duration);}
+    else saveProgress();
+    flushProgress(true);
     if(next)selectEpisode(next,true);else{playIntent.current=null;setCompletedFor(epoch);}
   };
   const retryPlayback=()=>{setVideoErrorFor(null);setBlockedFor(null);playIntent.current={key:selectionKey,kind:'continue'};setPlayRevision(value=>value+1);};
