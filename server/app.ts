@@ -89,6 +89,12 @@ const catalogSelect = `SELECT ${catalogFields} ${catalogFrom}`;
 const studioCatalogSelect = `SELECT ${catalogFields},
  (SELECT strftime('%Y-%m-%dT%H:%M:%fZ',MIN(julianday(e.created_at))) FROM episodes e WHERE e.series_id=s.id) AS uploaded_at
  ${catalogFrom}`;
+function paidUnlockedEpisodeCount(userId: string, seriesId: string) {
+  if (usingTestPaymentState()) {
+    return Number(one<{ n: number }>('SELECT COUNT(DISTINCT episode_id) AS n FROM (SELECT p.episode_id FROM purchases p JOIN episodes e ON e.id=p.episode_id WHERE p.user_id=? AND e.series_id=? AND p.price_micros>0 UNION SELECT tp.episode_id FROM test_purchases tp JOIN episodes e ON e.id=tp.episode_id WHERE tp.user_id=? AND e.series_id=? AND tp.price_micros>0)', userId, seriesId, userId, seriesId)?.n || 0);
+  }
+  return Number(one<{ n: number }>('SELECT COUNT(DISTINCT p.episode_id) AS n FROM purchases p JOIN episodes e ON e.id=p.episode_id WHERE p.user_id=? AND e.series_id=? AND p.price_micros>0', userId, seriesId)?.n || 0);
+}
 function serializeSeries(s: Record<string, any>, userId?: string, privateView=false) {
   const { cover_key, cover_bytes,creator_id,...safe } = s;
   const {publisher,publisher_profile_id}=seriesPublisher(s);
@@ -98,6 +104,7 @@ function serializeSeries(s: Record<string, any>, userId?: string, privateView=fa
     likes:Number(s.likes??one('SELECT COUNT(*) AS n FROM series_likes WHERE series_id=?',s.id)!.n),
     liked:!!(userId&&one('SELECT 1 FROM series_likes WHERE user_id=? AND series_id=?',userId,s.id)),
     saved: !!(userId && one('SELECT 1 FROM saves WHERE user_id=? AND series_id=?', userId, s.id)),
+    unlocked_episodes: userId ? paidUnlockedEpisodeCount(userId, s.id) : 0,
     mobile_subscription_free: isSeriesInMobileSubscription(s.id) };
 }
 function isMobileAppRequest(req: Request) {
@@ -249,8 +256,8 @@ export function createApp() {
     run('UPDATE users SET name=?,language=? WHERE id=?', body.name, body.language, req.user!.id); res.json({ user: getUser(req.user!.id) });
   });
   app.get('/api/series', (req,res) => {
-    const query = z.object({ q: z.string().max(120).optional(), language: spokenLanguage.optional(), genre: z.enum(GENRES).optional(),theme:z.enum(STORY_THEMES).optional(),format:z.enum(SERIES_FORMATS).optional(),access:z.enum(SERIES_ACCESS_FILTERS).optional(),featured:z.enum(['true']).optional(),mobile_pass:z.enum(['true']).optional(), sort: z.enum(['popular','new','saved']).optional(), saved: z.enum(['true']).optional(), creation: z.enum(CREATION_TYPES).optional() }).parse(req.query);
-    const conditions = ["s.status='published'",publicSeriesAllowedSql('s')]; const params: any[] = [];
+    const query = z.object({ q: z.string().max(120).optional(), language: spokenLanguage.optional(), genre: z.enum(GENRES).optional(),theme:z.enum(STORY_THEMES).optional(),format:z.enum(SERIES_FORMATS).optional(),access:z.enum(SERIES_ACCESS_FILTERS).optional(),featured:z.enum(['true']).optional(),mobile_pass:z.enum(['true']).optional(), sort: z.enum(['popular','new','saved']).optional(), saved: z.enum(['true']).optional(), unlocked: z.enum(['true']).optional(), creation: z.enum(CREATION_TYPES).optional() }).parse(req.query);
+    const conditions = ["s.status='published'",publicSeriesAllowedSql('s')]; const params: any[] = []; const orderParams: any[] = [];
     if (query.q) { conditions.push(`(s.title LIKE ? OR s.description LIKE ? OR (${publisherNameSql()}) LIKE ?)`); params.push(`%${query.q}%`,`%${query.q}%`,`%${query.q}%`); }
     if (query.language) { conditions.push('s.language=?'); params.push(query.language); }
     if(query.genre==='animation')conditions.push(`(EXISTS(SELECT 1 FROM json_each(s.genres) old_genre WHERE old_genre.value='animation') OR (${SERIES_FORMAT_SQL}) IN ('animation','anime-donghua','motion-comic'))`);
@@ -262,8 +269,27 @@ export function createApp() {
     if(query.featured)conditions.push('s.featured=1 AND EXISTS (SELECT 1 FROM episodes suggested_episode WHERE suggested_episode.series_id=s.id)');
     if(query.mobile_pass)conditions.push('EXISTS(SELECT 1 FROM mobile_subscription_series ms WHERE ms.series_id=s.id)');
     if (query.saved) { assert(req.user,401,'AUTH_REQUIRED','Sign in to view your list.'); conditions.push('EXISTS(SELECT 1 FROM saves sv WHERE sv.series_id=s.id AND sv.user_id=?)'); params.push(req.user.id); }
-    const order = query.sort === 'new' ? 'julianday(COALESCE(sp.published_at,s.created_at)) DESC,s.rowid DESC' : query.sort === 'saved' ? 'saves DESC,s.views DESC' : 's.views DESC';
-    res.json({ series: all(`${catalogSelect} WHERE ${conditions.join(' AND ')} ORDER BY ${order} LIMIT 150`, ...params).map(s => serializeSeries(s,req.user?.id)) });
+    if (query.unlocked) {
+      assert(req.user,401,'AUTH_REQUIRED','Sign in to view your list.');
+      if (usingTestPaymentState()) {
+        conditions.push('(EXISTS(SELECT 1 FROM purchases p JOIN episodes pe ON pe.id=p.episode_id WHERE pe.series_id=s.id AND p.user_id=? AND p.price_micros>0) OR EXISTS(SELECT 1 FROM test_purchases tp JOIN episodes tpe ON tpe.id=tp.episode_id WHERE tpe.series_id=s.id AND tp.user_id=? AND tp.price_micros>0))');
+        params.push(req.user.id, req.user.id);
+      } else {
+        conditions.push('EXISTS(SELECT 1 FROM purchases p JOIN episodes pe ON pe.id=p.episode_id WHERE pe.series_id=s.id AND p.user_id=? AND p.price_micros>0)');
+        params.push(req.user.id);
+      }
+    }
+    let order = query.sort === 'new' ? 'julianday(COALESCE(sp.published_at,s.created_at)) DESC,s.rowid DESC' : query.sort === 'saved' ? 'saves DESC,s.views DESC' : 's.views DESC';
+    if (query.unlocked && !query.sort) {
+      if (usingTestPaymentState()) {
+        order = "COALESCE((SELECT MAX(u_at) FROM (SELECT p.created_at AS u_at FROM purchases p JOIN episodes pe ON pe.id=p.episode_id WHERE pe.series_id=s.id AND p.user_id=? AND p.price_micros>0 UNION ALL SELECT tp.created_at AS u_at FROM test_purchases tp JOIN episodes tpe ON tpe.id=tp.episode_id WHERE tpe.series_id=s.id AND tp.user_id=? AND tp.price_micros>0)),s.created_at) DESC,s.views DESC";
+        orderParams.push(req.user!.id, req.user!.id);
+      } else {
+        order = 'COALESCE((SELECT MAX(p.created_at) FROM purchases p JOIN episodes pe ON pe.id=p.episode_id WHERE pe.series_id=s.id AND p.user_id=? AND p.price_micros>0),s.created_at) DESC,s.views DESC';
+        orderParams.push(req.user!.id);
+      }
+    }
+    res.json({ series: all(`${catalogSelect} WHERE ${conditions.join(' AND ')} ORDER BY ${order} LIMIT 150`, ...params, ...orderParams).map(s => serializeSeries(s,req.user?.id)) });
   });
   app.get('/api/series/:id', (req,res) => {
     assertSeriesAvailable(id(req),{viewerId:req.user?.id,allowOwnerPreview:true});

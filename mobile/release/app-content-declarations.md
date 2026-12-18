@@ -1,7 +1,7 @@
-# LingYingDrama — Google Play Closed Testing Compliance Pack
+# LingYing — Google Play Closed Testing Compliance Pack
 
 **Package Name:** `com.hknovaxrproduction.lingying`  
-**App Name:** `LingYingDrama - Watch Freely` (`靈映` / `灵映`)  
+**App Name:** `LingYing - Watch Drama Freely` (`靈映` / `灵映`)  
 **Version:** `1.2.3` (`versionCode: 9`)  
 **Developer:** HK NovaXR Production  
 **Website:** `https://lingyingdrama.com`  

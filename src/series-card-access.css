@@ -9,3 +9,9 @@
   min-width: 0;
   max-width: 100%;
 }
+.series-card .series-card-info > p > .series-unlocked-label {
+  color: #f3d28f;
+  font-weight: 600;
+  min-width: 0;
+  max-width: 100%;
+}

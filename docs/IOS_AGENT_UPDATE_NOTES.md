@@ -7,13 +7,13 @@
 
 ---
 
-## Current Platform Sync Status (as of `2026-12-18 18:28 +08:00`)
+## Current Platform Sync Status (as of `2026-12-18 18:56 +08:00`)
 
 | Platform | Current Version | Build / Deploy Ref | Last Updated (`+08:00`) | Status |
 |---|---|---|---|---|
-| **Website / API (`lingyingdrama.com`)** | `1.2.7` web bundle | Worker `e258c875-1f00-4a65-ad01-cc30e761d875` | `2026-12-18 18:28:00 +08:00` | Live in production (custom nav icons, horizontal Mobile Pass icon, `$20/$50/$99` StoreKit 2 & Play wallet verification, Mobile Pass admin bulk filter) |
-| **Android App (`mobile/android`)** | `1.2.7` (`versionCode 13`) | Play `alpha` + `internal` (`editId 06419715255291021192`) | `2026-12-18 18:39:00 +08:00` | **Up to date with `main` (`65fc1b8`) — synced custom nav icons, horizontal Mobile Pass icon, `$20/$50/$99` active Play Billing wallet SKUs, `Catalog.tsx` JSX fix, & 30 live-capture Play Store graphics** |
-| **iOS App (`mobile/ios`)** | `1.2.5` (`CURRENT_PROJECT_VERSION = 11`) | Uploaded to App Store Connect (`6847164600`) | `2026-12-17 19:05:00 +08:00` | **Ready for App Review (`v1.2.5` Build `11` uploaded + 50 fresh screenshots + 5-locale Product Page metadata)** |
+| **Website / API (`lingyingdrama.com`)** | `1.2.7+` web bundle | Worker `e54ce80d-16e4-4e05-b50f-7bd075f53e3d` | `2026-12-18 18:56:00 +08:00` | **Live in production** (`GET /api/series?unlocked=true`, My List unlocked series tab/section, fullscreen auto-fade episode controls + tap-to-reveal, custom nav icons, `$20/$50/$99` StoreKit 2 & Play wallet verification, Mobile Pass admin bulk filter) |
+| **Android App (`mobile/android`)** | `1.2.7` (`versionCode 13`) | Play `alpha` + `internal` (`editId 06419715255291021192`) | `2026-12-18 18:39:00 +08:00` | **Published `v1.2.7` to Closed Testing (`alpha`) & `internal`; next sync should pull My List unlocked series, fullscreen auto-fade episode controls, and updated `LingYing - Watch Drama Freely` `store-listing.json`** |
+| **iOS App (`mobile/ios`)** | `1.2.6` (`CURRENT_PROJECT_VERSION = 12`, Capacitor synced with latest web bundle) | App Store Connect (`6847164600`) — TestFlight `Internal Team` live | `2026-12-18 18:56:00 +08:00` | **Build `12` live on TestFlight (`Internal Team` auto-distribution); App Information & Store Listing updated to `LingYing - Watch Drama Freely` across 5 locales (zero `"Original"` terms); local `mobile/ios` synced via `cap sync ios` with My List unlocked series & fullscreen auto-fade controls ready for next Xcode archive** |
 
 ---
 
@@ -37,6 +37,15 @@
 ---
 
 ## Chronological Version & Timestamped Update Log
+
+### `2026-12-18 18:56:00 +08:00` — Live Deploy (`e54ce80d-16e4-4e05-b50f-7bd075f53e3d`), My List Unlocked Series, Fullscreen Auto-Fade Episode Controls, App Rename & TestFlight Setup
+- **Targets:** Website / API (`https://lingyingdrama.com`) + Shared Web/Mobile UI (`src/pages/Catalog.tsx`, `src/pages/Watch.tsx`, `src/components/BrandedVideo.tsx`, `src/branded-video.css`, `src/ui.tsx`, `src/i18n.tsx`, `src/series-card-access.css`) + iOS Capacitor Sync (`mobile/ios`) + App Store Connect (`6847164600`) + Store Metadata (`mobile/release/ios-store-listing.json`, `mobile/release/store-listing.json`, `mobile/release/app-content-declarations.md`)
+- **Cloudflare Worker Version ID:** `e54ce80d-16e4-4e05-b50f-7bd075f53e3d` (`wrangler deploy --keep-vars`, verified `GET /api/health` 200 & `GET /api/series?unlocked=true` 401 `AUTH_REQUIRED`)
+- **Summary:**
+  - **My List Unlocked Series:** Added `GET /api/series?unlocked=true` and `unlocked_episodes` count (`server/app.ts`, `shared/config.ts`) for published series where the user has paid to unlock at least one episode (`purchases` / `test_purchases` with `price_micros > 0`, sorted most recently unlocked). Updated **My List** (`Catalog.tsx`) with an **Unlocked series** tab (`?tab=unlocked`) plus an inline **Unlocked series** section on the default My List tab, `{count} unlocked` badge on `SeriesCard` (`ui.tsx`, `series-card-access.css`), and 21-language translations (`i18n.tsx`). Tested in `tests/library-unlocked.test.ts` + 40/40 Cloudflare smoke checks.
+  - **Fullscreen Episode Controls Auto-Fade & Tap-to-Reveal:** Updated `BrandedVideo` (`BrandedVideo.tsx`, `branded-video.css`, `Watch.tsx`) so fullscreen episode controls (`Previous`, episode label, `Speed`, `Next`) fade out (`opacity: 0`, `pointer-events: none`) after 2.5s of playback, stay visible while paused/locked/ended/selecting speed, and reveal on tap without accidentally triggering hidden controls. Verified in `tests/browser/watch-transitions.spec.ts` (13/13 passed).
+  - **App Store Connect & Store Listing Correction:** Renamed app in App Store Connect **App Information** (`6847164600`), Version `1.2.6` Store Listing, `LingYing Mobile Pass` Subscription Group (`Custom App Name: LingYing`), and local release JSONs to **`LingYing - Watch Drama Freely`** (`灵映 - 自由看短剧`, `靈映 - 自由看短劇`, `LingYing - 自由にドラマ視聴`, `LingYing - 자유롭게 드라마 감상`) with zero `"Original"` / `"原創"` / `"原创"` wording.
+  - **TestFlight & iOS Capacitor Sync:** Created `Internal Team` TestFlight group (automatic distribution enabled, Account Holder invited) making **v1.2.6 (Build 12)** available on iPhone TestFlight, and ran `npx cap sync ios` so `mobile/ios/App/App/public` is synced with the latest web bundle for the next Xcode archive.
 
 ### `v1.2.7` (`versionCode 13`) — `2026-12-18 18:28:00 +08:00` · Android Sync of `18e53e9` / `7976ebb` / `7ec0cce`, Active `$20/$50/$99` Play Billing SKUs & Closed Testing Publish
 - **Targets:** Android App (`1.2.7`, `versionCode 13`) + Website (`https://lingyingdrama.com`) + Google Play Store Listing (`marketing/store-listing/2026-12-18/`)

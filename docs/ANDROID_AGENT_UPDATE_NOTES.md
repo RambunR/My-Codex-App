@@ -7,13 +7,13 @@
 
 ---
 
-## Current Platform Sync Status (as of `2026-12-18 18:25 +08:00`)
+## Current Platform Sync Status (as of `2026-12-18 18:56 +08:00`)
 
 | Platform | Current Version | Last Updated (`+08:00`) | Status |
 |---|---|---|---|
-| **iOS App (`mobile/ios`)** | `1.2.5` (`CURRENT_PROJECT_VERSION = 11` / `18e53e9`) | `2026-12-18 10:20:00 +08:00` | **App Store Connect (`6847164600`) updated with 50 fresh v1.2.5 screenshots, iPad 13-inch set, Product Page placements & `18e53e9` nav/funding updates** |
-| **Android App (`mobile/android`)** | `1.2.7` (`versionCode 13`) | `2026-12-18 18:25:00 +08:00` | **Up to date with `main` (`65fc1b8`) — synced custom nav icons, horizontal Mobile Pass icon, `$20/$50/$99` Play Billing wallet packages (`ACTIVE`), `Catalog.tsx` JSX fix, recreated 5-locale live Play Store graphics, published to Closed Testing (`alpha`) & `internal`** |
-| **Website / API (`lingyingdrama.com`)** | `1.2.7` web bundle | `2026-12-18 18:25:00 +08:00` | **Deploying latest `main` (`18e53e9` + `7ec0cce` Mobile Pass admin bulk filter) live to Cloudflare Workers** |
+| **iOS App (`mobile/ios`)** | `1.2.6` (`CURRENT_PROJECT_VERSION = 12`, `cap sync ios` updated) | `2026-12-18 18:56:00 +08:00` | **Build `12` live on TestFlight (`Internal Team`); App Store Connect (`6847164600`) renamed to `LingYing - Watch Drama Freely` (zero `"Original"` wording); `mobile/ios` synced via `cap sync ios` with My List unlocked series & fullscreen auto-fade episode controls** |
+| **Android App (`mobile/android`)** | `1.2.7` (`versionCode 13`) | `2026-12-18 18:39:00 +08:00` | **Published `v1.2.7` to Closed Testing (`alpha`) & `internal`; next sync should pull My List unlocked series, fullscreen auto-fade episode controls, and updated `LingYing - Watch Drama Freely` `store-listing.json`** |
+| **Website / API (`lingyingdrama.com`)** | `1.2.7+` web bundle (`e54ce80d-16e4-4e05-b50f-7bd075f53e3d`) | `2026-12-18 18:56:00 +08:00` | **Live in production on Cloudflare Workers (`GET /api/series?unlocked=true`, My List unlocked series, fullscreen auto-fade episode controls)** |
 
 ---
 
@@ -37,6 +37,14 @@ All `2026-12-17` and `2026-12-18` iOS & shared mobile UI updates (`23738c6`, `e9
 ---
 
 ## Chronological iOS & Shared UI Update Log
+
+### `2026-12-18 18:56:00 +08:00` — Live Deploy (`e54ce80d-16e4-4e05-b50f-7bd075f53e3d`), My List Unlocked Series, Fullscreen Auto-Fade Episode Controls & App Rename (`LingYing - Watch Drama Freely`)
+- **Targets:** Website / API (`https://lingyingdrama.com`) + Shared Web/Mobile UI (`src/pages/Catalog.tsx`, `src/pages/Watch.tsx`, `src/components/BrandedVideo.tsx`, `src/branded-video.css`, `src/ui.tsx`, `src/i18n.tsx`, `src/series-card-access.css`) + iOS Capacitor Sync (`mobile/ios`) + Store Metadata (`mobile/release/store-listing.json`, `mobile/release/ios-store-listing.json`, `mobile/release/app-content-declarations.md`)
+- **Cloudflare Worker Version ID:** `e54ce80d-16e4-4e05-b50f-7bd075f53e3d` (`wrangler deploy --keep-vars`)
+- **Key Changes:**
+  - **My List Unlocked Series:** Added `GET /api/series?unlocked=true` and `unlocked_episodes` count (`server/app.ts`, `shared/config.ts`) plus an **Unlocked series** tab and inline section in **My List** (`Catalog.tsx`) and `{count} unlocked` card badge (`ui.tsx`, 21 locales in `i18n.tsx`).
+  - **Fullscreen Auto-Fade Episode Controls:** `BrandedVideo` (`BrandedVideo.tsx`, `branded-video.css`, `Watch.tsx`) fades out fullscreen episode controls (`Previous`, episode label, `Speed`, `Next`) after 2.5s of active playback and reveals them cleanly on tap (staying visible while paused, locked, ended, or selecting speed).
+  - **App Name & Store Listing Sync:** Updated both `ios-store-listing.json` (live on App Store Connect `6847164600`) and `store-listing.json` (ready for next Google Play Console sync) to **`LingYing - Watch Drama Freely`** across all 5 locales with all `"Original"` / `"原創"` / `"原创"` wording removed.
 
 ### `2026-12-17 19:05:00 +08:00` — App Store Connect `v1.2.5` (Build `11`) Upload, 50 Fresh Screenshots & JSX Fix
 - **Targets:** iOS App (`1.2.5`, Build `11` on App Store Connect `6847164600`) + Shared UI (`src/pages/Catalog.tsx`) + iOS Listing (`mobile/release/ios-store-listing.json`, `marketing/store-listing/ios-2026-12-17/`)

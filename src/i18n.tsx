@@ -113,6 +113,7 @@ const en = {
   grossSales:'Episode sales', platformRevenue:'Platform share', activationRevenue:"Dramio Pass revenue (HKD)",
   help:'Help centre', terms:'Terms of use', privacy:'Privacy policy', footer:'Independent stories. Real connections.', rights:'All rights reserved.',
   copied:'Link copied.', emptyList:'Your next favourite belongs here.', emptyHistory:'Pick a story. We’ll keep your place.', favourites:'Saved stories', history:'Watch history',
+  unlockedSeries:'Unlocked series', emptyUnlocked:'Series with episodes you pay to unlock appear here.', unlockedCountLabel:'{count} unlocked',
   freeAccess:'Free to start. No sign-in needed.', sampleCatalogue:'Preview catalogue', sampleVideo:'Sample preview · upload your own story in Creator Studio',
   complete:'Completed', notifications:'Notifications', noNotifications:'You’re all caught up.', browseStories:'Browse stories', welcome:'Welcome',
   editorIntro:'Make a little something unforgettable.', pricingMin:'US$0.10–US$1.00 per episode. You receive 70% of every unlock.',
@@ -257,6 +258,30 @@ const uploadConfirmationMessages:Record<Locale,string>={
   ta:'பதிவேற்ற உறுதிப்படுத்தல் தடைபட்டது. கோப்பை மீண்டும் பதிவேற்ற முயல்வதற்கு முன் இந்தத் தொடரைப் புதுப்பிக்கவும்.',
 };
 for(const language of LANGUAGES)Object.assign(dictionaries[language.code],{uploadConfirmationUnknown:uploadConfirmationMessages[language.code]});
+const libraryUnlockedMessages:Record<Locale,{unlockedSeries:string;emptyUnlocked:string;unlockedCountLabel:string}>={
+  en:{unlockedSeries:'Unlocked series',emptyUnlocked:'Series with episodes you pay to unlock appear here.',unlockedCountLabel:'{count} unlocked'},
+  'zh-TW':{unlockedSeries:'已解鎖劇集',emptyUnlocked:'你付費解鎖過集數的劇集會顯示在這裡。',unlockedCountLabel:'已解鎖 {count} 集'},
+  'zh-CN':{unlockedSeries:'已解锁剧集',emptyUnlocked:'你付费解锁过集数的剧集会显示在这里。',unlockedCountLabel:'已解锁 {count} 集'},
+  ja:{unlockedSeries:'購入済み作品',emptyUnlocked:'有料エピソードを購入した作品がここに表示されます。',unlockedCountLabel:'{count}話購入済み'},
+  ko:{unlockedSeries:'잠금 해제한 작품',emptyUnlocked:'유료 에피소드를 잠금 해제한 작품이 여기에 표시됩니다.',unlockedCountLabel:'{count}화 잠금 해제'},
+  hi:{unlockedSeries:'अनलॉक की गई सीरीज़',emptyUnlocked:'जिन सीरीज़ के एपिसोड आपने भुगतान कर अनलॉक किए हैं, वे यहाँ दिखाई देंगी।',unlockedCountLabel:'{count} अनलॉक'},
+  id:{unlockedSeries:'Serial terbuka',emptyUnlocked:'Serial dengan episode yang sudah Anda bayar untuk dibuka akan muncul di sini.',unlockedCountLabel:'{count} terbuka'},
+  'pt-BR':{unlockedSeries:'Séries desbloqueadas',emptyUnlocked:'Séries com episódios que você pagou para desbloquear aparecem aqui.',unlockedCountLabel:'{count} desbloqueados'},
+  es:{unlockedSeries:'Series desbloqueadas',emptyUnlocked:'Las series con episodios que pagaste para desbloquear aparecen aquí.',unlockedCountLabel:'{count} desbloqueados'},
+  ar:{unlockedSeries:'المسلسلات المفتوحة',emptyUnlocked:'تظهر هنا المسلسلات التي دفعت لفتح حلقاتها.',unlockedCountLabel:'تم فتح {count}'},
+  bn:{unlockedSeries:'আনলক করা সিরিজ',emptyUnlocked:'যে সিরিজগুলোর পর্ব আপনি পেমেন্ট করে আনলক করেছেন, সেগুলো এখানে দেখাবে।',unlockedCountLabel:'{count}টি আনলক'},
+  ur:{unlockedSeries:'کھولی گئی سیریز',emptyUnlocked:'جن سیریز کی اقساط آپ نے ادائیگی کر کے کھولی ہیں وہ یہاں دکھائی دیں گی۔',unlockedCountLabel:'{count} کھولی گئیں'},
+  vi:{unlockedSeries:'Phim đã mở khóa',emptyUnlocked:'Các bộ phim có tập bạn đã trả phí mở khóa sẽ hiển thị tại đây.',unlockedCountLabel:'Đã mở {count} tập'},
+  th:{unlockedSeries:'ซีรีส์ที่ปลดล็อก',emptyUnlocked:'ซีรีส์ที่คุณจ่ายเงินปลดล็อกตอนไว้จะแสดงที่นี่',unlockedCountLabel:'ปลดล็อกแล้ว {count} ตอน'},
+  fil:{unlockedSeries:'Mga na-unlock na serye',emptyUnlocked:'Lalabas dito ang mga seryeng may mga episode na binayaran mo para ma-unlock.',unlockedCountLabel:'{count} na-unlock'},
+  tr:{unlockedSeries:'Kilidi açılan diziler',emptyUnlocked:'Ödeme yaparak bölüm kilidini açtığınız diziler burada görünür.',unlockedCountLabel:'{count} açık'},
+  ru:{unlockedSeries:'Открытые сериалы',emptyUnlocked:'Здесь отображаются сериалы с оплаченными вами эпизодами.',unlockedCountLabel:'Открыто: {count}'},
+  fr:{unlockedSeries:'Séries débloquées',emptyUnlocked:'Les séries dont vous avez payé pour débloquer des épisodes apparaissent ici.',unlockedCountLabel:'{count} débloqués'},
+  de:{unlockedSeries:'Freigeschaltete Serien',emptyUnlocked:'Serien mit von dir kostenpflichtig freigeschalteten Folgen erscheinen hier.',unlockedCountLabel:'{count} freigeschaltet'},
+  ms:{unlockedSeries:'Siri dibuka kunci',emptyUnlocked:'Siri dengan episod yang telah anda bayar untuk dibuka kunci dipaparkan di sini.',unlockedCountLabel:'{count} dibuka'},
+  ta:{unlockedSeries:'திறக்கப்பட்ட தொடர்கள்',emptyUnlocked:'நீங்கள் பணம் செலுத்தித் திறந்த அத்தியாயங்களைக் கொண்ட தொடர்கள் இங்கே தோன்றும்.',unlockedCountLabel:'{count} திறக்கப்பட்டது'},
+};
+for(const language of LANGUAGES)Object.assign(dictionaries[language.code],libraryUnlockedMessages[language.code]);
 // Shared scripts are deliberately kept in their chosen script; traditional and simplified Chinese are independent locales.
 const I18nContext=createContext<{locale:Locale;setLocale:(l:Locale)=>void;t:(key:Key)=>string}>({locale:'en',setLocale:()=>{},t:k=>en[k]});
 export const baseMessages=en;

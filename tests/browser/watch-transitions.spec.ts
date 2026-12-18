@@ -128,3 +128,24 @@ test('both locked-episode actions remain reachable above fullscreen navigation i
   const single=gate.locator(':scope > button.primary'),bundle=gate.locator(':scope > button.secondary');await touchable(single);await touchable(bundle);expect(state.unlocks()).toEqual([]);await single.click();let dialog=page.getByRole('dialog');await expect(dialog).toBeVisible();expect(await dialog.evaluate(element=>document.fullscreenElement?.contains(element))).toBe(true);expect(state.unlocks()).toEqual([]);await dialog.locator('.modal-heading button').click();await expect(dialog).toHaveCount(0);
   await touchable(bundle);await bundle.click();dialog=page.getByRole('dialog');await expect(dialog.locator('.series-unlock-dialog')).toBeVisible();expect(await dialog.evaluate(element=>document.fullscreenElement?.contains(element))).toBe(true);await expect(dialog.locator('.series-unlock-total')).toContainText('$0.10');expect(state.unlocks()).toEqual([]);expect(state.settlements).toEqual([]);state.clean();
 });
+
+test('fullscreen episode controls fade out while playing and reveal on tap without accidental navigation',async({page})=>{
+  const state=await fixture(page);await page.goto(watchUrl(1));const video=await playable(page,1);await enterFullscreen(page);
+  const wrapper=page.locator('.branded-video'),controlsHost=wrapper.locator('.branded-video-fullscreen-controls');
+  await expect(controlsHost).toHaveAttribute('data-controls-visible','true');
+  // Start playing and wait for the 2.5s auto-fade
+  await video.evaluate((element:HTMLVideoElement)=>{element.muted=true;element.dispatchEvent(new Event('playing'));});
+  await expect(controlsHost).toHaveAttribute('data-controls-visible','false',{timeout:5000});
+  await expect(controlsHost).toHaveClass(/is-faded/);
+  // Tap to reveal over the controls area — must reveal without clicking Next
+  const box=await controlsHost.locator('button',{hasText:'Next'}).boundingBox();
+  expect(box).not.toBeNull();
+  await page.mouse.click(box!.x+box!.width/2,box!.y+box!.height/2);
+  await expect(controlsHost).toHaveAttribute('data-controls-visible','true');
+  await expect(page).toHaveURL(watchUrl(1));
+  // Pausing keeps the controls visible past the fade window
+  await video.evaluate((element:HTMLVideoElement)=>{element.dispatchEvent(new Event('pause'));});
+  await page.waitForTimeout(2700);
+  await expect(controlsHost).toHaveAttribute('data-controls-visible','true');
+  state.clean();
+});

@@ -76,7 +76,7 @@ export interface Series {
   access_type?:SeriesAccessType|null;
   episode_count: number; views: number; saves: number; status: string; featured: number; created_at: string; published_at?: string;
   likes: number; liked: boolean;
-  saved?: boolean; demo?: number; subtitle_languages?: string[]; first_episode_id?: string;
+  saved?: boolean; unlocked_episodes?: number; demo?: number; subtitle_languages?: string[]; first_episode_id?: string;
   themes?: StoryTheme[]; format?: SeriesFormat|null;
   taken_down?: boolean; moderation_reason?: string; moderated_at?: string;
   mobile_subscription_free?: boolean;

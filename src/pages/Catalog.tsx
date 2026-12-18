@@ -1,7 +1,7 @@
 import {seriesTitleClass} from '../series-title';
 import { useEffect,useState } from 'react';
 import { Link,useNavigate,useParams,useSearchParams } from 'react-router-dom';
-import { Play,ArrowUpRight,ArrowRight,Plus,Check,Sparkles,Globe2,Clapperboard,Film,Bookmark,LockKeyhole,Share2,SlidersHorizontal,Search,Flame,Clock3,ArrowDownUp,Heart,Eye,Tags,Coins,Flag,Crown } from 'lucide-react';
+import { Play,ArrowUpRight,ArrowRight,Plus,Check,Sparkles,Globe2,Clapperboard,Film,Bookmark,LockKeyhole,LockOpen,Share2,SlidersHorizontal,Search,Flame,Clock3,ArrowDownUp,Heart,Eye,Tags,Coins,Flag,Crown } from 'lucide-react';
 import { useApi,post,api,ApiError } from '../api';
 import { isIOSApp, isNativeApp, openExternalUrl } from '../native';
 import {useSearchMetadata,searchSeriesFromPublic,searchClientOrigin} from '../useSearchMetadata';
@@ -191,6 +191,19 @@ export function SeriesDetail(){
 }
 export function Library(){const{t}=useI18n();return <AuthGate><LibraryContent/></AuthGate>;}
 function LibraryContent(){
-  const{t}=useI18n();const[params,setParams]=useSearchParams();const history=params.get('tab')==='history';const{data,loading,error,refresh}=useApi<{series?:Series[];history?:Series[]}>(history?'/api/history':'/api/series?saved=true');const items=data?.series||data?.history||[];
-  return <div className="page catalog-page library-page"><PageTitle title={t('myList')} description={t('guestBody')}/><div className="tab-bar"><button className={!history?'active':''} onClick={()=>setParams({})}><Bookmark size={16}/>{t('favourites')}</button><button className={history?'active':''} onClick={()=>setParams({tab:'history'})}><Clock3 size={16}/>{t('history')}</button></div>{loading?<Loading/>:error?<ErrorState error={error} retry={refresh}/>:items.length?<div className="poster-grid browse-grid">{items.map(s=><SeriesCard key={s.id} series={s}/>)}</div>:<Empty title={t(history?'emptyHistory':'emptyList')} action={<Link to="/browse" className="button primary">{t('browseStories')}<ArrowRight size={17}/></Link>}/>}</div>;
+  const{t}=useI18n();const[params,setParams]=useSearchParams();
+  const tab=params.get('tab')==='history'?'history':params.get('tab')==='unlocked'?'unlocked':'saved';
+  const savedApi=useApi<{series?:Series[]}>(tab==='saved'?'/api/series?saved=true':undefined);
+  const unlockedApi=useApi<{series?:Series[]}>(tab==='saved'||tab==='unlocked'?'/api/series?unlocked=true':undefined);
+  const historyApi=useApi<{history?:Series[]}>(tab==='history'?'/api/history':undefined);
+  const savedItems=savedApi.data?.series||[];
+  const unlockedItems=unlockedApi.data?.series||[];
+  const historyItems=historyApi.data?.history||[];
+  const savedIds=new Set(savedItems.map(s=>s.id));
+  const extraUnlocked=unlockedItems.filter(s=>!savedIds.has(s.id));
+  const loading=tab==='history'?historyApi.loading:tab==='unlocked'?unlockedApi.loading:(savedApi.loading&&unlockedApi.loading);
+  const error=tab==='history'?historyApi.error:tab==='unlocked'?unlockedApi.error:(savedApi.error&&unlockedApi.error?savedApi.error:undefined);
+  const refresh=()=>{if(tab==='history')historyApi.refresh();else if(tab==='unlocked')unlockedApi.refresh();else{savedApi.refresh();unlockedApi.refresh();}};
+  const hasSavedTabItems=savedItems.length>0||extraUnlocked.length>0;
+  return <div className="page catalog-page library-page"><PageTitle title={t('myList')} description={t('guestBody')}/><div className="tab-bar"><button className={tab==='saved'?'active':''} onClick={()=>setParams({})}><Bookmark size={16}/>{t('favourites')}</button><button className={tab==='unlocked'?'active':''} onClick={()=>setParams({tab:'unlocked'})}><LockOpen size={16}/>{t('unlockedSeries')}</button><button className={tab==='history'?'active':''} onClick={()=>setParams({tab:'history'})}><Clock3 size={16}/>{t('history')}</button></div>{loading?<Loading/>:error?<ErrorState error={error} retry={refresh}/>:tab==='history'?(historyItems.length?<div className="poster-grid browse-grid">{historyItems.map(s=><SeriesCard key={s.id} series={s}/>)}</div>:<Empty title={t('emptyHistory')} action={<Link to="/browse" className="button primary">{t('browseStories')}<ArrowRight size={17}/></Link>}/>):tab==='unlocked'?(unlockedItems.length?<div className="poster-grid browse-grid">{unlockedItems.map(s=><SeriesCard key={s.id} series={s}/>)}</div>:<Empty title={t('emptyUnlocked')} action={<Link to="/browse" className="button primary">{t('browseStories')}<ArrowRight size={17}/></Link>}/>):(hasSavedTabItems?<>{savedItems.length>0&&<div className="poster-grid browse-grid">{savedItems.map(s=><SeriesCard key={s.id} series={s}/>)}</div>}{extraUnlocked.length>0&&<section className="catalog-section"><SectionHeading title={t('unlockedSeries')} link="/library?tab=unlocked"/><div className="poster-grid browse-grid">{extraUnlocked.map(s=><SeriesCard key={s.id} series={s}/>)}</div></section>}</>:<Empty title={t('emptyList')} action={<Link to="/browse" className="button primary">{t('browseStories')}<ArrowRight size={17}/></Link>}/>)}</div>;
 }
