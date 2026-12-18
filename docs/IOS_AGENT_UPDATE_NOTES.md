@@ -7,13 +7,13 @@
 
 ---
 
-## Current Platform Sync Status (as of `2026-12-18 20:17 +08:00`)
+## Current Platform Sync Status (as of `2026-12-18 21:52 +08:00`)
 
 | Platform | Current Version | Build / Deploy Ref | Last Updated (`+08:00`) | Status |
 |---|---|---|---|---|
 | **Website / API (`lingyingdrama.com`)** | `1.2.9` web bundle | Worker `38128323-f416-4013-bc35-33ec9d30d877` / `e7143b85-1260-44b4-b088-651cc662fa9b` | `2026-12-18 19:53:00 +08:00` | **Live in production** (Discover Home smart promotions avoiding finished series & switching in-progress hero CTA to `Continue watching` → `/series/:id`, `GET /api/series?unlocked=true`, My List unlocked series, fullscreen auto-fade episode controls) |
 | **Android App (`mobile/android`)** | `1.2.9` (`versionCode 15`) | Play `alpha` + `internal` (`editId 10657869908011832399`) | `2026-12-18 19:55:43 +08:00` | **Up to date with `main` — Discover Home smart promotions + `Continue watching` → `/series/:id` + `LingYing - Watch Drama Freely` 5-locale listing; published to Closed Testing (`alpha`) & `internal`** |
-| **iOS App (`mobile/ios`)** | `1.2.6` (`CURRENT_PROJECT_VERSION = 14`) | App Store Connect (`6847164600`) — Build `14` (`VALID`) attached to `1.2.6 Prepare for Submission` | `2026-12-18 20:12:00 +08:00` | **Build `14` (`1.2.6`) attached & `VALID` on App Store Connect + TestFlight `Internal Team`; 50 fresh Build 14 native-iOS screenshots (iPhone + iPad × 5 locales) uploaded via API & 10 pure-art Apple-policy-compliant Header/Search Results banners ready** |
+| **iOS App (`mobile/ios`)** | `1.2.6` (`CURRENT_PROJECT_VERSION = 14`) | App Store Connect (`6847164600`) — Build `14` (`VALID`) attached to `1.2.6 Prepare for Submission` | `2026-12-18 21:52:00 +08:00` | **Build `14` (`1.2.6`) attached & `VALID`; all 60 App Store visual assets redesigned with ParthJadhav `Midnight Glow Pro` + official Apple bezels + peer short-drama craft (50/50 screenshots `COMPLETE` via ASC API + 10 pure-art Header/Search Results banners updated)** |
 
 ---
 
@@ -37,6 +37,14 @@
 ---
 
 ## Chronological Version & Timestamped Update Log
+
+### `2026-12-18 21:52:00 +08:00` — ParthJadhav Studio Redesign of All 60 iOS Store Assets (50 Screenshots + 10 Pure-Art Headers/Search Results)
+- **Targets:** iOS App Store Connect Listing (`6847164600`, Version `1.2.6`) + Store Assets (`marketing/store-listing/ios-2026-12-18/`, `ios-2026-12-18-ipad/`, `ios-2026-12-18-placements/`) + Global Skill (`~/.gemini/config/skills/ios-store-listing/`)
+- **Summary:**
+  - Integrated the [ParthJadhav/app-store-screenshots](https://github.com/ParthJadhav/app-store-screenshots) visual craft standard (official Apple iPhone 6.9" & iPad Pro 13" product bezels, `Midnight Glow Pro` directional studio beams, rim lighting, subtle 4.8% film grain, mixed-emphasis 2-line headlines, varied 5-slide framing, cross-screen floor seam, dark-glass accent callouts, feature-palette closer, and 220px thumbnail readability test) into `~/.gemini/config/skills/ios-store-listing/SKILL.md` and `references/parth-screenshot-craft.md`.
+  - Benchmarked top-charting short-drama peers (**ReelShort**, **DramaBox**, **ShortMax**) and regenerated all **60 localized iOS assets** across `en-US`, `zh-Hant`, `zh-Hans`, `ja`, and `ko` from live signed-in Build `14` native iOS captures (`drama-language` localized per locale, authentic `9:41` status bar clearing Dynamic Island, zero web-only sidebar chrome, zero half-decoded posters, top-right App Icon branding, zero hardcoded marketing prices, and zero `"Original"` terms).
+  - Upgraded all **10 Header (`3840×1646`) & Search Results (`3840×2560`)** creative banners with Midnight Glow studio lighting and 3D fanned drama key art (strictly zero device frames, zero UI chrome/pills, zero prices/free claims, opaque RGB).
+  - Verified `0` errors / `0` warnings in `validate_ios_assets.py`, passed 220px thumbnail visual QA, and uploaded **50/50 screenshots (`COMPLETE`)** via App Store Connect REST API + replaced all 10 Header/Search Results placements on Version `1.2.6`.
 
 ### `2026-12-18 20:12:00 +08:00` — iOS Build `14` Attached & Apple-Policy Header/Screenshot Overhaul (`38128323-f416-4013-bc35-33ec9d30d877`)
 - **Targets:** Website / API (`https://lingyingdrama.com`) + Shared UI (`src/components/SuggestedHero.tsx`, `src/pages/Catalog.tsx`, `server/app.ts`, `shared/config.ts`) + iOS App (`1.2.6`, Build `14` attached on App Store Connect `6847164600`) + Store Assets (`marketing/store-listing/ios-2026-12-18*`, `mobile/release/ios-store-listing.json`) + Global Skill (`~/.gemini/config/skills/ios-store-listing/`)
