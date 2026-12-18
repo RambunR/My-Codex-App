@@ -5,96 +5,68 @@
   "accent": "#d2b6ff",
   "accent2": "#edacd7",
   "iconPath": "../../public/lingying-icon.png",
+  "featureMainIsLiveCapture": true,
   "coverPaths": [
-    "../../public/images/portrait.jpg",
-    "../../public/images/blue-hour.jpg",
-    "../../public/images/after-rain.jpg",
-    "../../public/images/seoul.jpg",
-    "../../public/images/wildflower.jpg"
+    "../../marketing/store-listing/2026-12-18/_live_refs/posters/01_c76884ff.jpg",
+    "../../marketing/store-listing/2026-12-18/_live_refs/posters/03_bffbb60e.jpg",
+    "../../marketing/store-listing/2026-12-18/_live_refs/posters/08_3a5a6d6a.jpg",
+    "../../marketing/store-listing/2026-12-18/_live_refs/posters/10_221ffad6.jpg",
+    "../../marketing/store-listing/2026-12-18/_live_refs/posters/11_907c6af8.jpg"
   ],
   "locales": {
     "en-US": {
       "brandLabel": "LINGYINGDRAMA",
       "feature": {
         "headline": "Watch Drama Freely",
-        "subheadline": "Free opening episodes, pay-per-episode unlocks, or optional HK$88/mo Mobile Pass.",
-        "pills": ["Free Opening Episodes", "Optional Mobile Pass", "21 Languages"],
-        "cardTag": "EP 01 · FREE"
+        "subheadline": "Binge vertical originals with free opening episodes, USD wallet unlocks, or optional HK$88/mo Mobile Pass.",
+        "pills": ["Free Opening Episodes", "HK$88/mo Mobile Pass", "21 Languages"],
+        "mainIsLiveCapture": true,
+        "heroPaths": [
+          "../../marketing/store-listing/2026-12-18/_live_refs/en-US/shot1_home.png",
+          "../../marketing/store-listing/2026-12-18/_live_refs/posters/03_bffbb60e.jpg",
+          "../../marketing/store-listing/2026-12-18/_live_refs/posters/10_221ffad6.jpg"
+        ]
       },
       "screenshots": [
         {
-          "layout": "player",
-          "eyebrow": "START FREE",
+          "layout": "live_capture",
+          "screenshotPath": "../../marketing/store-listing/2026-12-18/_live_refs/en-US/shot1_home.png",
+          "eyebrow": "DISCOVER ORIGINALS",
           "headline": "Binge Vertical Dramas in Minutes",
-          "subheadline": "Watch free opening episodes immediately—pay per episode or join Mobile Pass.",
-          "chips": ["1–3 Min Episodes", "Free Opening", "Mobile Pass HK$88/mo"],
-          "uiBadge": "EP 01 · FREE",
-          "uiTitle": "Crimson Vow",
-          "uiMeta": "Romance · Suspense · Vertical HD",
-          "highlights": [
-            "Start watching free opening episodes without logging in",
-            "Unlock single episodes or full seasons with one-time pricing"
-          ]
+          "subheadline": "Jump straight into spotlight series, filter by genre, and explore independent vertical stories.",
+          "chips": ["1–3 Min Episodes", "Full-Bleed Hero", "21 Languages"]
         },
         {
-          "layout": "catalog",
+          "layout": "live_capture",
+          "screenshotPath": "../../marketing/store-listing/2026-12-18/_live_refs/en-US/shot2_browse.png",
           "eyebrow": "CURATED LIBRARY",
           "headline": "Fresh Originals Across Every Genre",
-          "subheadline": "Explore live-action, animated, and AI-crafted vertical stories.",
-          "chips": ["Trending Rankings", "Curated Genres", "HD Posters"],
-          "uiBadge": "TRENDING",
-          "uiTitle": "Blue Hour Confession",
-          "uiMeta": "24 Episodes · Romance & Mystery",
-          "highlights": [
-            "Filter by genre, trending ranks, and language",
-            "Discover new weekly drops curated for vertical screens"
-          ]
+          "subheadline": "Browse live-action, animated, and AI-crafted series curated for vertical mobile viewing.",
+          "chips": ["Live Catalog", "Instant Search", "Free Openings"]
         },
         {
-          "layout": "player",
+          "layout": "live_capture",
+          "screenshotPath": "../../marketing/store-listing/2026-12-18/_live_refs/en-US/shot5_watch.png",
           "eyebrow": "CINEMA PLAYER",
-          "headline": "Smooth Playback Built for Mobile",
-          "subheadline": "Resume right where you left off with speed controls and Up Next.",
-          "chips": ["Auto Resume", "0.75×–2× Speed", "Up Next"],
-          "uiBadge": "HD · RESUME",
-          "uiTitle": "After the Rain",
-          "uiMeta": "Episode 04 · Resumed at 01:24",
-          "highlights": [
-            "Adjust playback speed from 0.75× up to 2× effortlessly",
-            "Seamless Up Next transition and fullscreen vertical viewing"
-          ]
+          "headline": "Smooth Vertical Playback Built for Mobile",
+          "subheadline": "Watch in crisp vertical HD with auto-resume, playback speed controls, and instant episode switching.",
+          "chips": ["Vertical HD", "0.75×–2× Speed", "Auto Resume"]
         },
         {
-          "layout": "sync",
-          "eyebrow": "ACCOUNT & WALLET SYNC",
-          "headline": "One Account Across Web & Mobile",
-          "subheadline": "Your login, wallet balance, and unlocked seasons stay synced live.",
-          "chips": ["Real-Time Sync", "One-Time Unlocks", "USD Wallet"],
-          "uiBadge": "SYNCED",
-          "uiTitle": "LingYing Account",
-          "uiMeta": "Connected live to lingyingdrama.com — unlocked episodes follow you everywhere.",
-          "highlights": [
-            "Sign in once to sync profile, history, and unlocks",
-            "Flexible USD wallet unlocks plus optional HK$88/mo Mobile Pass",
-            "Instant access to seasons unlocked on web or mobile",
-            "Secure encrypted sessions with full account deletion control"
-          ]
+          "layout": "live_capture",
+          "screenshotPath": "../../marketing/store-listing/2026-12-18/_live_refs/en-US/shot3_shop.png",
+          "eyebrow": "SHOP & MOBILE PASS",
+          "headline": "Flexible Unlocks & HK$88/mo Pass",
+          "subheadline": "Sync your USD wallet live with lingyingdrama.com or join Mobile Pass for 20 monthly exclusive series.",
+          "chips": ["HK$88/mo Pass", "Synced USD Wallet", "Google Play Billing"]
         },
         {
-          "layout": "sync",
-          "eyebrow": "GLOBAL COMMUNITY",
-          "headline": "21 Languages & Safe Discussions",
-          "subheadline": "Switch UI languages anytime and engage in moderated episode threads.",
-          "chips": ["21 UI Languages", "Comments", "In-App Reporting"],
-          "uiBadge": "GLOBAL",
-          "uiTitle": "Languages & Safety",
-          "uiMeta": "Built for international drama fans across English, Chinese, Japanese, Korean & more.",
-          "highlights": [
-            "Switch among 21 interface languages in one tap",
-            "Share episode reactions in viewer comment threads",
-            "Built-in series and comment reporting for safer viewing",
-            "Clear AI-crafted & original content transparency"
-          ]
+          "layout": "live_capture",
+          "screenshotPath": "../../marketing/store-listing/2026-12-18/_live_refs/en-US/shot4_rankings.png",
+          "eyebrow": "TRENDING CHARTS",
+          "headline": "Follow Top Charts & Global Hits",
+          "subheadline": "See what viewers are binging now across romance, fantasy, suspense, and historical dramas.",
+          "chips": ["Top Charts", "Web & App Sync", "Safe Community"]
         }
       ]
     },
@@ -102,84 +74,55 @@
       "brandLabel": "靈映",
       "feature": {
         "headline": "靈映短劇，自由追劇",
-        "subheadline": "開篇劇集免費試看，彈性單集解鎖或選購 HK$88/月手機通行證，帳號即時同步。",
-        "pills": ["開篇免費試看", "單集或 HK$88 月費", "21 種介面語言"],
-        "cardTag": "第 1 集 · 免費"
+        "subheadline": "開篇劇集免費試看，支援美元錢包單集解鎖或 HK$88/月手機通行證，網頁與 App 即時同步。",
+        "pills": ["開篇免費試看", "HK$88 手機通行證", "21 種介面語言"],
+        "mainIsLiveCapture": true,
+        "heroPaths": [
+          "../../marketing/store-listing/2026-12-18/_live_refs/zh-TW/shot1_home.png",
+          "../../marketing/store-listing/2026-12-18/_live_refs/posters/04_bd21fcaa.jpg",
+          "../../marketing/store-listing/2026-12-18/_live_refs/posters/11_907c6af8.jpg"
+        ]
       },
       "screenshots": [
         {
-          "layout": "player",
-          "eyebrow": "免費試看",
+          "layout": "live_capture",
+          "screenshotPath": "../../marketing/store-listing/2026-12-18/_live_refs/zh-TW/shot1_home.png",
+          "eyebrow": "探索原創短劇",
           "headline": "三分鐘一集，高能不斷",
-          "subheadline": "無需登入立即試看開篇，支援單集解鎖或手機月費通行證。",
-          "chips": ["1–3 分鐘一集", "開篇免費", "手機月費 HK$88"],
-          "uiBadge": "第 1 集 · 免費",
-          "uiTitle": "緋紅之約",
-          "uiMeta": "都市情感 · 懸疑反轉 · 豎屏高畫質",
-          "highlights": [
-            "熱門短劇前幾集免費暢看，打開 App 即可播放",
-            "喜歡再單次解鎖單集或整季，價格公開透明"
-          ]
+          "subheadline": "沉浸滿版豎屏推薦海報，一鍵切換題材分類，隨時開追人氣原創短劇。",
+          "chips": ["1–3 分鐘一集", "開篇免費試看", "21 種介面語言"]
         },
         {
-          "layout": "catalog",
+          "layout": "live_capture",
+          "screenshotPath": "../../marketing/store-listing/2026-12-18/_live_refs/zh-TW/shot2_browse.png",
           "eyebrow": "精選片庫",
           "headline": "多元題材，每日發現好戲",
-          "subheadline": "匯聚真人實拍、動畫與 AI 創作豎屏劇集，隨心探索。",
-          "chips": ["熱播排行", "多元分類", "高畫質海報"],
-          "uiBadge": "熱播中",
-          "uiTitle": "藍調時刻的告白",
-          "uiMeta": "全 24 集 · 浪漫懸疑",
-          "highlights": [
-            "依類型、熱度排行與語言快速篩選心儀劇集",
-            "持續更新專為手機豎屏打造的精選原創劇目"
-          ]
+          "subheadline": "匯聚真人實拍、動畫與 AI 創作豎屏劇集，支援關鍵字與分類快速探索。",
+          "chips": ["即時片庫", "快速搜尋", "免費開篇"]
         },
         {
-          "layout": "player",
+          "layout": "live_capture",
+          "screenshotPath": "../../marketing/store-listing/2026-12-18/_live_refs/zh-TW/shot5_watch.png",
           "eyebrow": "影院級播放",
           "headline": "專為手機優化的流暢播放",
-          "subheadline": "自動記錄觀看進度，支援倍速調節與下一集連播。",
-          "chips": ["斷點續播", "0.75×–2× 倍速", "自動連播"],
-          "uiBadge": "HD · 續播",
-          "uiTitle": "雨過之後",
-          "uiMeta": "第 4 集 · 已續播至 01:24",
-          "highlights": [
-            "自由切換 0.75× 至 2× 播放倍速，追劇更有效率",
-            "支援全螢幕豎屏沉浸觀看與下一集無縫銜接"
-          ]
+          "subheadline": "高畫質豎屏全螢幕觀看，支援倍速調節、斷點續播與集數快速切換。",
+          "chips": ["豎屏高畫質", "0.75×–2× 倍速", "斷點續播"]
         },
         {
-          "layout": "sync",
-          "eyebrow": "跨端即時同步",
-          "headline": "網頁與 App 帳號無縫互通",
-          "subheadline": "登入狀態、錢包餘額、已解鎖劇集與觀看紀錄雲端同步。",
-          "chips": ["雲端即時同步", "單次解鎖", "透明錢包"],
-          "uiBadge": "已同步",
-          "uiTitle": "靈映個人帳號",
-          "uiMeta": "與 lingyingdrama.com 即時連動，手機與電腦切換不中斷。",
-          "highlights": [
-            "同一帳號登入即可同步個人資料與觀看進度",
-            "支援透明美元錢包單集解鎖或 Google Play 手機月費通行證",
-            "網頁端或 App 已解鎖全季立即跨裝置觀看",
-            "全程加密傳輸，並提供完整帳號刪除管理"
-          ]
+          "layout": "live_capture",
+          "screenshotPath": "../../marketing/store-listing/2026-12-18/_live_refs/zh-TW/shot3_shop.png",
+          "eyebrow": "商店與手機通行證",
+          "headline": "彈性解鎖與 HK$88 月費通行證",
+          "subheadline": "與 lingyingdrama.com 雲端同步美元錢包，或訂閱手機通行證暢看 20 部專屬免費劇集。",
+          "chips": ["HK$88/月通行證", "跨端錢包同步", "Google Play 付款"]
         },
         {
-          "layout": "sync",
-          "eyebrow": "全球多語與社群",
-          "headline": "21 種語言與安心觀劇社群",
-          "subheadline": "隨時切換多國介面語言，並內建評論互動與檢舉保護。",
-          "chips": ["21 種介面語言", "劇集評論", "內建檢舉"],
-          "uiBadge": "多語支援",
-          "uiTitle": "語言與安全守護",
-          "uiMeta": "原生支援繁中、簡中、英、日、韓等全球觀劇體驗。",
-          "highlights": [
-            "一鍵切換 21 種介面語言，操作直覺順手",
-            "在劇集評論區與同好交流劇情與觀後感",
-            "內建劇集與留言檢舉機制，維護友善互動",
-            "清楚標示原創與 AI 創作作品類型資訊"
-          ]
+          "layout": "live_capture",
+          "screenshotPath": "../../marketing/store-listing/2026-12-18/_live_refs/zh-TW/shot4_rankings.png",
+          "eyebrow": "熱門排行榜",
+          "headline": "掌握熱播排行與人氣新作",
+          "subheadline": "即時瀏覽全球觀眾正在追看的愛情、奇幻、懸疑與古裝高分短劇。",
+          "chips": ["熱播排行", "網頁與 App 同步", "友善社群"]
         }
       ]
     },
@@ -187,84 +130,55 @@
       "brandLabel": "灵映",
       "feature": {
         "headline": "灵映短剧，自由追剧",
-        "subheadline": "开篇剧集免费试看，灵活单集解锁或选购 HK$88/月手机通行证，账号实时同步。",
-        "pills": ["开篇免费试看", "单集或 HK$88 月费", "21 种界面语言"],
-        "cardTag": "第 1 集 · 免费"
+        "subheadline": "开篇剧集免费试看，支持美元钱包单集解锁或 HK$88/月手机通行证，网页与 App 实时同步。",
+        "pills": ["开篇免费试看", "HK$88 手机通行证", "21 种界面语言"],
+        "mainIsLiveCapture": true,
+        "heroPaths": [
+          "../../marketing/store-listing/2026-12-18/_live_refs/zh-CN/shot1_home.png",
+          "../../marketing/store-listing/2026-12-18/_live_refs/posters/04_bd21fcaa.jpg",
+          "../../marketing/store-listing/2026-12-18/_live_refs/posters/11_907c6af8.jpg"
+        ]
       },
       "screenshots": [
         {
-          "layout": "player",
-          "eyebrow": "免费试看",
+          "layout": "live_capture",
+          "screenshotPath": "../../marketing/store-listing/2026-12-18/_live_refs/zh-CN/shot1_home.png",
+          "eyebrow": "探索原创短剧",
           "headline": "三分钟一集，高能不断",
-          "subheadline": "无需登录立即试看开篇，支持单集解锁或手机月费通行证。",
-          "chips": ["1–3 分钟一集", "开篇免费", "手机月费 HK$88"],
-          "uiBadge": "第 1 集 · 免费",
-          "uiTitle": "绯红之约",
-          "uiMeta": "都市情感 · 悬疑反转 · 竖屏高清",
-          "highlights": [
-            "热门短剧开篇剧集免费畅看，打开 App 即刻播放",
-            "喜欢再按需单次解锁单集或全季，价格公开透明"
-          ]
+          "subheadline": "沉浸满屏竖屏推荐海报，一键切换题材分类，随时开追人气原创短剧。",
+          "chips": ["1–3 分钟一集", "开篇免费试看", "21 种界面语言"]
         },
         {
-          "layout": "catalog",
+          "layout": "live_capture",
+          "screenshotPath": "../../marketing/store-listing/2026-12-18/_live_refs/zh-CN/shot2_browse.png",
           "eyebrow": "精选片库",
           "headline": "多元题材，每日发现好戏",
-          "subheadline": "汇聚真人实拍、动画与 AI 创作竖屏剧集，随心探索。",
-          "chips": ["热播排行", "多元分类", "高清海报"],
-          "uiBadge": "热播中",
-          "uiTitle": "蓝调时刻的告白",
-          "uiMeta": "全 24 集 · 浪漫悬疑",
-          "highlights": [
-            "按题材、热播排行与语言快速筛选心仪好剧",
-            "持续上新专为手机竖屏打造的原创精品短剧"
-          ]
+          "subheadline": "汇聚真人实拍、动画与 AI 创作竖屏剧集，支持关键词与分类快速探索。",
+          "chips": ["实时片库", "快速搜索", "免费开篇"]
         },
         {
-          "layout": "player",
+          "layout": "live_capture",
+          "screenshotPath": "../../marketing/store-listing/2026-12-18/_live_refs/zh-CN/shot5_watch.png",
           "eyebrow": "影院级播放",
           "headline": "专为手机优化的流畅播放",
-          "subheadline": "自动记录观看进度，支持倍速调节与下一集连播。",
-          "chips": ["断点续播", "0.75×–2× 倍速", "自动连播"],
-          "uiBadge": "HD · 续播",
-          "uiTitle": "雨过之后",
-          "uiMeta": "第 4 集 · 已续播至 01:24",
-          "highlights": [
-            "自由切换 0.75× 至 2× 播放倍速，追剧更畅快",
-            "支持全屏竖屏沉浸观看与下一集无缝衔接"
-          ]
+          "subheadline": "高清竖屏全屏观看，支持倍速调节、断点续播与集数快速切换。",
+          "chips": ["竖屏高清", "0.75×–2× 倍速", "断点续播"]
         },
         {
-          "layout": "sync",
-          "eyebrow": "跨端实时同步",
-          "headline": "网页与 App 账号无缝互通",
-          "subheadline": "登录状态、钱包余额、已解锁剧集与观看记录云端同步。",
-          "chips": ["云端实时同步", "单次解锁", "透明钱包"],
-          "uiBadge": "已同步",
-          "uiTitle": "灵映个人账号",
-          "uiMeta": "与 lingyingdrama.com 实时联动，手机与电脑切换不中断。",
-          "highlights": [
-            "同一账号登录即可同步个人资料与观看进度",
-            "支持透明美元钱包单集解锁或 Google Play 手机月费通行证",
-            "网页端或 App 已解锁整季立即跨设备观看",
-            "全程加密传输，并提供完整账号删除控制"
-          ]
+          "layout": "live_capture",
+          "screenshotPath": "../../marketing/store-listing/2026-12-18/_live_refs/zh-CN/shot3_shop.png",
+          "eyebrow": "商店与手机通行证",
+          "headline": "灵活解锁与 HK$88 月费通行证",
+          "subheadline": "与 lingyingdrama.com 云端同步美元钱包，或订阅手机通行证畅看 20 部专属免费剧集。",
+          "chips": ["HK$88/月通行证", "跨端钱包同步", "Google Play 支付"]
         },
         {
-          "layout": "sync",
-          "eyebrow": "全球多语与社区",
-          "headline": "21 种语言与安心观剧社区",
-          "subheadline": "随时切换多国界面语言，内置评论互动与举报保护。",
-          "chips": ["21 种界面语言", "剧集评论", "内置举报"],
-          "uiBadge": "多语支持",
-          "uiTitle": "语言与安全守护",
-          "uiMeta": "原生支持简中、繁中、英、日、韩等全球观剧体验。",
-          "highlights": [
-            "一键切换 21 种界面语言，操作直观顺手",
-            "在剧集评论区与剧迷交流剧情与观后感",
-            "内置剧集与评论举报机制，守护友善互动",
-            "清晰展示原创与 AI 创作作品类型信息"
-          ]
+          "layout": "live_capture",
+          "screenshotPath": "../../marketing/store-listing/2026-12-18/_live_refs/zh-CN/shot4_rankings.png",
+          "eyebrow": "热门排行榜",
+          "headline": "掌握热播排行与人气新作",
+          "subheadline": "实时浏览全球观众正在追看的爱情、奇幻、悬疑与古装高分短剧。",
+          "chips": ["热播排行", "网页与 App 同步", "安全社区"]
         }
       ]
     },
@@ -272,169 +186,111 @@
       "brandLabel": "LINGYINGDRAMA",
       "feature": {
         "headline": "縦型ショートドラマを自由に",
-        "subheadline": "序盤エピソード無料。買い切り解放と月額HK$88モバイルパスを選べます。",
-        "pills": ["序盤エピソード無料", "月額HK$88パス対応", "21言語対応"],
-        "cardTag": "第1話 · 無料"
+        "subheadline": "序盤エピソード無料。USDウォレット買い切りや月額HK$88モバイルパスにリアルタイム対応。",
+        "pills": ["序盤エピソード無料", "月額HK$88パス", "21言語対応"],
+        "mainIsLiveCapture": true,
+        "heroPaths": [
+          "../../marketing/store-listing/2026-12-18/_live_refs/ja-JP/shot1_home.png",
+          "../../marketing/store-listing/2026-12-18/_live_refs/posters/03_bffbb60e.jpg",
+          "../../marketing/store-listing/2026-12-18/_live_refs/posters/10_221ffad6.jpg"
+        ]
       },
       "screenshots": [
         {
-          "layout": "player",
-          "eyebrow": "無料で体験",
+          "layout": "live_capture",
+          "screenshotPath": "../../marketing/store-listing/2026-12-18/_live_refs/ja-JP/shot1_home.png",
+          "eyebrow": "オリジナル作品を発見",
           "headline": "1話3分の濃密な縦型ドラマ",
-          "subheadline": "ログイン不要で序盤無料。買い切りとモバイルパスを自由に選択。",
-          "chips": ["1〜3分エピソード", "序盤無料", "月額HK$88パス"],
-          "uiBadge": "第1話 · 無料",
-          "uiTitle": "紅の誓い",
-          "uiMeta": "ロマンス · サスペンス · 縦型HD",
-          "highlights": [
-            "登録なしですぐに人気作品の序盤エピソードを視聴",
-            "見たい話数やシーズンだけを明瞭な買い切り価格で解放"
-          ]
+          "subheadline": "注目の新作ヒーローやジャンル別タグから、スマホ最適化された話題作へすぐアクセス。",
+          "chips": ["1〜3分エピソード", "フルスクリーン設計", "21言語対応"]
         },
         {
-          "layout": "catalog",
+          "layout": "live_capture",
+          "screenshotPath": "../../marketing/store-listing/2026-12-18/_live_refs/ja-JP/shot2_browse.png",
           "eyebrow": "厳選カタログ",
-          "headline": "多彩なジャンルの新作を発見",
-          "subheadline": "実写・アニメ・AI制作の縦型オリジナル作品を毎日チェック。",
-          "chips": ["人気ランキング", "ジャンル検索", "HD作品"],
-          "uiBadge": "人気急上昇",
-          "uiTitle": "ブルーアワーの告白",
-          "uiMeta": "全24話 · ロマンス＆ミステリー",
-          "highlights": [
-            "ジャンル・ランキング・言語から好みの作品を素早く検索",
-            "スマホ縦画面向けに制作された新作ドラマを随時追加"
-          ]
+          "headline": "多彩なジャンルの新作を探索",
+          "subheadline": "実写・アニメ・AI制作の縦型オリジナル作品を検索や人気順で自在にチェック。",
+          "chips": ["最新カタログ", "キーワード検索", "序盤無料"]
         },
         {
-          "layout": "player",
+          "layout": "live_capture",
+          "screenshotPath": "../../marketing/store-listing/2026-12-18/_live_refs/ja-JP/shot5_watch.png",
           "eyebrow": "快適プレイヤー",
           "headline": "モバイル最適化シネマ再生",
-          "subheadline": "レジューム再生・倍速切替・次の話案内でストレスなく視聴。",
-          "chips": ["続きから再生", "0.75×–2×倍速", "次話案内"],
-          "uiBadge": "HD · 再開",
-          "uiTitle": "雨上がりの約束",
-          "uiMeta": "第4話 · 01:24 から続き再生",
-          "highlights": [
-            "0.75×から2×まで好みの速度にワンタップで調整",
-            "フルスクリーン縦型表示とスムーズな次話移動に対応"
-          ]
+          "subheadline": "縦型HD映像で没入視聴。倍速切替・続きから再生・エピソード移動もスムーズ。",
+          "chips": ["縦型HD再生", "0.75×–2×倍速", "自動レジューム"]
         },
         {
-          "layout": "sync",
-          "eyebrow": "アカウント＆ウォレット同期",
-          "headline": "Web版とアプリを即時同期",
-          "subheadline": "ログイン、ウォレット残高、解放済み作品が自動で連携。",
-          "chips": ["リアルタイム同期", "買い切り解放", "USDウォレット"],
-          "uiBadge": "同期済み",
-          "uiTitle": "LingYing アカウント",
-          "uiMeta": "lingyingdrama.com とリアルタイム連携。どの端末でも続きから視聴可能。",
-          "highlights": [
-            "1つのアカウントでプロフィールと視聴履歴を同期",
-            "買い切りウォレット残高とGoogle Play月額パスを明確に管理",
-            "Webで購入したエピソードやシーズンもアプリで即視聴",
-            "暗号化通信とアカウント削除リクエストに完全対応"
-          ]
+          "layout": "live_capture",
+          "screenshotPath": "../../marketing/store-listing/2026-12-18/_live_refs/ja-JP/shot3_shop.png",
+          "eyebrow": "ショップ＆モバイルパス",
+          "headline": "買い切り＆月額HK$88パス対応",
+          "subheadline": "Web版と同期するUSDウォレットと、今月限定20作品見放題のモバイルパスを1画面で管理。",
+          "chips": ["月額HK$88パス", "USDウォレット同期", "Google Play決済"]
         },
         {
-          "layout": "sync",
-          "eyebrow": "多言語＆コミュニティ",
-          "headline": "21言語対応＆安心の視聴環境",
-          "subheadline": "UI言語をいつでも切替可能。コメント交流と通報機能も完備。",
-          "chips": ["21言語UI", "コメント機能", "アプリ内通報"],
-          "uiBadge": "グローバル",
-          "uiTitle": "言語とセーフティ",
-          "uiMeta": "日本語・英語・中国語・韓国語など世界中のドラマファンに対応。",
-          "highlights": [
-            "21言語のインターフェースをワンタップで切替",
-            "作品ごとのコメント欄で感想や考察を共有",
-            "作品・コメント通報機能で健全なコミュニティを維持",
-            "AI制作・オリジナル作品の透明な表示ポリシー"
-          ]
+          "layout": "live_capture",
+          "screenshotPath": "../../marketing/store-listing/2026-12-18/_live_refs/ja-JP/shot4_rankings.png",
+          "eyebrow": "人気ランキング",
+          "headline": "話題のトップチャートをチェック",
+          "subheadline": "ロマンス・ファンタジー・サスペンスなど、世界中の視聴者に人気の作品をランキングで発見。",
+          "chips": ["トップチャート", "Web＆アプリ同期", "安心コミュニティ"]
         }
       ]
     },
     "ko-KR": {
       "brandLabel": "LINGYINGDRAMA",
       "feature": {
-        "headline": "모바일에 최적화한 세로형 숏폼 드라마",
-        "subheadline": "초반 에피소드 무료 감상. 단건 해제 또는 월 HK$88 모바일 패스를 선택하세요.",
-        "pills": ["초반 에피소드 무료", "월 HK$88 패스 지원", "21개 언어 지원"],
-        "cardTag": "1화 · 무료"
+        "headline": "모바일 세로형 숏폼 드라마",
+        "subheadline": "초반 에피소드 무료 감상. USD 지갑 단건 해제 또는 월 HK$88 모바일 패스를 실시간 동기화로 이용하세요.",
+        "pills": ["초반 에피소드 무료", "월 HK$88 패스", "21개 언어 지원"],
+        "mainIsLiveCapture": true,
+        "heroPaths": [
+          "../../marketing/store-listing/2026-12-18/_live_refs/ko-KR/shot1_home.png",
+          "../../marketing/store-listing/2026-12-18/_live_refs/posters/03_bffbb60e.jpg",
+          "../../marketing/store-listing/2026-12-18/_live_refs/posters/10_221ffad6.jpg"
+        ]
       },
       "screenshots": [
         {
-          "layout": "player",
-          "eyebrow": "무료 시작",
+          "layout": "live_capture",
+          "screenshotPath": "../../marketing/store-listing/2026-12-18/_live_refs/ko-KR/shot1_home.png",
+          "eyebrow": "오리지널 발견",
           "headline": "3분 만에 빠져드는 세로 드라마",
-          "subheadline": "로그인 없이 초반 무료 감상. 단건 결제와 모바일 패스 자유 선택.",
-          "chips": ["1~3분 에피소드", "초반 무료", "월 HK$88 패스"],
-          "uiBadge": "1화 · 무료",
-          "uiTitle": "붉은 서약",
-          "uiMeta": "로맨스 · 서스펜스 · 세로 HD",
-          "highlights": [
-            "회원가입 없이 인기 시리즈의 초반 회차를 바로 감상",
-            "원하는 에피소드나 시즌만 투명한 단건 결제로 잠금 해제"
-          ]
+          "subheadline": "추천 대표작과 장르 필터를 통해 모바일에 최적화된 신작을 한눈에 만나보세요.",
+          "chips": ["1~3분 에피소드", "풀스크린 홈", "21개 언어 지원"]
         },
         {
-          "layout": "catalog",
+          "layout": "live_capture",
+          "screenshotPath": "../../marketing/store-listing/2026-12-18/_live_refs/ko-KR/shot2_browse.png",
           "eyebrow": "큐레이션 라이브러리",
           "headline": "장르별 오리지널 신작 탐색",
-          "subheadline": "실사, 애니메이션, AI 제작 세로형 드라마를 한곳에서 만나보세요.",
-          "chips": ["인기 랭킹", "장르 필터", "고화질 포스터"],
-          "uiBadge": "인기 급상승",
-          "uiTitle": "블루 아워의 고백",
-          "uiMeta": "총 24화 · 로맨스 & 미스터리",
-          "highlights": [
-            "장르, 인기 랭킹, 언어별로 취향에 맞는 작품 빠른 탐색",
-            "세로 화면에 최적화해 제작된 오리지널 시리즈 지속 업데이트"
-          ]
+          "subheadline": "실사, 애니메이션, AI 제작 세로형 드라마를 검색과 인기순으로 빠르게 찾아보세요.",
+          "chips": ["실시간 카탈로그", "빠른 검색", "초반 무료"]
         },
         {
-          "layout": "player",
+          "layout": "live_capture",
+          "screenshotPath": "../../marketing/store-listing/2026-12-18/_live_refs/ko-KR/shot5_watch.png",
           "eyebrow": "시네마 플레이어",
           "headline": "끊김 없는 모바일 전용 플레이어",
-          "subheadline": "이어보기, 배속 조절, 다음 화 안내로 몰입감 있게 정주행하세요.",
-          "chips": ["자동 이어보기", "0.75×~2× 배속", "다음 화 안내"],
-          "uiBadge": "HD · 이어보기",
-          "uiTitle": "비 개인 뒤의 약속",
-          "uiMeta": "4화 · 01:24 지점부터 이어보기",
-          "highlights": [
-            "0.75×부터 2×까지 원하는 재생 속도로 간편하게 조절",
-            "전체 화면 세로 재생과 매끄러운 다음 화 전환 지원"
-          ]
+          "subheadline": "세로형 HD 화질에 배속 조절, 이어보기, 회차 이동까지 손쉽게 제어하세요.",
+          "chips": ["세로형 HD", "0.75×~2× 배속", "자동 이어보기"]
         },
         {
-          "layout": "sync",
-          "eyebrow": "계정 및 지갑 동기화",
-          "headline": "웹과 앱을 하나로 실시간 동기화",
-          "subheadline": "로그인, 지갑 잔액, 잠금 해제한 시즌이 모든 기기에서 동기화됩니다.",
-          "chips": ["실시간 동기화", "단건 잠금 해제", "USD 지갑"],
-          "uiBadge": "동기화됨",
-          "uiTitle": "LingYing 계정",
-          "uiMeta": "lingyingdrama.com과 실시간 연동되어 언제 어디서나 이어서 감상하세요.",
-          "highlights": [
-            "한 번의 로그인으로 프로필, 시청 기록, 해제 내역 동기화",
-            "투명한 USD 지갑 단건 해제 및 Google Play 월간 패스 지원",
-            "웹에서 잠금 해제한 시즌도 모바일 앱에서 즉시 시청",
-            "암호화된 보안 연결과 간편한 계정 삭제 요청 지원"
-          ]
+          "layout": "live_capture",
+          "screenshotPath": "../../marketing/store-listing/2026-12-18/_live_refs/ko-KR/shot3_shop.png",
+          "eyebrow": "스토어 & 모바일 패스",
+          "headline": "단건 해제 및 월 HK$88 패스",
+          "subheadline": "웹과 실시간 동기화되는 USD 지갑 잔액과 이달의 전용 무료 20작품 패스를 한곳에서 관리하세요.",
+          "chips": ["월 HK$88 패스", "USD 지갑 동기화", "Google Play 결제"]
         },
         {
-          "layout": "sync",
-          "eyebrow": "글로벌 커뮤니티",
-          "headline": "21개 언어와 안전한 소통 공간",
-          "subheadline": "언제든 앱 언어를 전환하고 댓글 소통과 신고 기능을 이용하세요.",
-          "chips": ["21개 언어 UI", "댓글 소통", "앱 내 신고"],
-          "uiBadge": "글로벌",
-          "uiTitle": "언어 및 안전 보호",
-          "uiMeta": "한국어, 영어, 중국어, 일본어 등 전 세계 팬을 위한 세로 드라마 플랫폼.",
-          "highlights": [
-            "21개 인터페이스 언어를 탭 한 번으로 간편하게 전환",
-            "에피소드별 댓글로 시청자들과 감상평 공유",
-            "작품 및 댓글 신고 기능으로 건강한 커뮤니티 유지",
-            "오리지널 및 AI 제작 콘텐츠 정보를 투명하게 안내"
-          ]
+          "layout": "live_capture",
+          "screenshotPath": "../../marketing/store-listing/2026-12-18/_live_refs/ko-KR/shot4_rankings.png",
+          "eyebrow": "인기 차트",
+          "headline": "실시간 인기 랭킹 & 글로벌 화제작",
+          "subheadline": "로맨스, 판타지, 서스펜스 등 전 세계 시청자들이 정주행 중인 인기 시리즈를 확인하세요.",
+          "chips": ["실시간 랭킹", "웹·앱 동기화", "안전한 커뮤니티"]
         }
       ]
     }
