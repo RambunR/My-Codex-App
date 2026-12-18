@@ -1,7 +1,7 @@
 {
-  "en-US": "LingYingDrama v1.2.7:\n• New custom amethyst-and-gold navigation icons and upgraded horizontal Mobile Pass icon across the app\n• Unified US$20 / US$50 / US$99 mobile wallet funding packages via Google Play Billing (10% app fee clearly displayed) plus quick Add Funding shortcut in Shop Corner\n• Fixed stray '0' display on Discover for non-creators and synced latest cross-platform UI polish",
-  "zh-TW": "靈映（LingYingDrama v1.2.7）：\n• 全新客製紫金導覽列圖示與橫向手機月費通行證專屬圖示\n• 同步升級 US$20 / US$50 / US$99 Google Play 錢包儲值方案（清楚標示 10% 手機手續費），並於商店頂部新增「儲值加值」快捷按鈕\n• 修復非創作者在探索頁顯示多餘「0」字樣的問題並同步最新跨平台介面優化",
-  "zh-CN": "灵映（LingYingDrama v1.2.7）：\n• 全新定制紫金导航栏图标与横向手机月费通行证专属图标\n• 同步升级 US$20 / US$50 / US$99 Google Play 钱包充值方案（清晰标注 10% 手机手续费），并在商店顶部新增「钱包充值」快捷按钮\n• 修复非创作者在探索页显示多余「0」字样的问题并同步最新跨平台界面优化",
-  "ja-JP": "LingYingDrama v1.2.7：\n• 新デザインのカスタムナビゲーションアイコンと横型モバイルパスアイコンを導入\n• Google Play 決済の US$20 / US$50 / US$99 ウォレットチャージプランに対応（10% モバイル手数料を明記）＆ショップ上部にチャージボタンを追加\n• ホーム画面の表示不具合を修正し、最新のクロスプラットフォーム改善を反映",
-  "ko-KR": "LingYingDrama v1.2.7:\n• 새로운 맞춤형 아메시스트·골드 내비게이션 아이콘과 가로형 모바일 패스 아이콘 적용\n• Google Play 결제 US$20 / US$50 / US$99 지갑 충전 패키지 지원(10% 모바일 수수료 투명 안내) 및 스토어 상단 빠른 충전 버튼 추가\n• 홈 화면 표시 오류 수정 및 최신 크로스 플랫폼 UI 개선 반영"
+  "en-US": "LingYing v1.2.9:\n• Smarter Discover Home promotions: avoids promoting series you've already finished watching whenever unfinished dramas are available\n• In-progress promoted dramas now show 'Continue watching' instead of 'Watch now' and open straight to the series page\n• Improved watch history deduplication and automatic episode-completion tracking",
+  "zh-TW": "靈映（LingYing v1.2.9）：\n• 探索首頁推薦升級：優先推薦尚未看完的短劇，盡量不再重複推薦您已全劇追完的作品\n• 已開始觀看但尚未追完的精選推薦將自動顯示「繼續觀看」，點擊直達該劇詳情頁\n• 優化觀看紀錄去重與劇集完播進度紀錄",
+  "zh-CN": "灵映（LingYing v1.2.9）：\n• 探索首页推荐升级：优先推荐尚未看完的短剧，尽量不再重复推荐您已全剧追完的作品\n• 已开始观看但尚未追完的精选推荐将自动显示「继续观看」，点击直达该剧详情页\n• 优化观看记录去重与剧集完播进度记录",
+  "ja-JP": "LingYing v1.2.9：\n• ホームのおすすめ表示を改善し、視聴完了済みの作品はなるべく重複おすすめしないよう最適化\n• 視聴途中で未完のおすすめ作品は「続きを見る」表示に切り替わり、タップで作品ページへ直行\n• 視聴履歴の重複整理と最終話の完走判定を強化",
+  "ko-KR": "LingYing v1.2.9:\n• 발견 홈 추천 개선: 이미 정주행을 마친 시리즈는 가급적 중복 추천하지 않도록 최적화\n• 시청 중이지만 아직 끝까지 보지 않은 추천작은 '이어보기' 버튼으로 표시되며 탭하면 해당 시리즈 페이지로 바로 이동\n• 시청 기록 중복 정리 및 완주 상태 감지 개선"
 }

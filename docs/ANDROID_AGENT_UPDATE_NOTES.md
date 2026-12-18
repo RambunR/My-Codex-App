@@ -7,19 +7,19 @@
 
 ---
 
-## Current Platform Sync Status (as of `2026-12-18 20:12 +08:00`)
+## Current Platform Sync Status (as of `2026-12-18 20:17 +08:00`)
 
 | Platform | Current Version | Last Updated (`+08:00`) | Status |
 |---|---|---|---|
 | **iOS App (`mobile/ios`)** | `1.2.6` (`CURRENT_PROJECT_VERSION = 14`) | `2026-12-18 20:12:00 +08:00` | **Build `14` (`1.2.6`, `VALID`) attached to `1.2.6 Prepare for Submission` on App Store Connect (`6847164600`) with Discover promotion watch-status logic, My List unlocked series, fullscreen auto-fade controls, 50 fresh native-iOS screenshots & 10 pure-art Header/Search Results banners** |
-| **Android App (`mobile/android`)** | `1.2.7` (`versionCode 13`) | `2026-12-18 18:39:00 +08:00` | **Published `v1.2.7` to Closed Testing (`alpha`) & `internal`; next sync should pull Discover promotion watch-status logic, My List unlocked series, fullscreen auto-fade episode controls, and updated `LingYing - Watch Drama Freely` `store-listing.json`** |
-| **Website / API (`lingyingdrama.com`)** | `1.2.7+` web bundle (`38128323-f416-4013-bc35-33ec9d30d877`) | `2026-12-18 19:51:28 +08:00` | **Live in production on Cloudflare Workers (Discover promotion watch-status skip-finished + Continue watching, `GET /api/series?unlocked=true`, My List unlocked series, fullscreen auto-fade episode controls)** |
+| **Android App (`mobile/android`)** | `1.2.9` (`versionCode 15`) | `2026-12-18 19:55:43 +08:00` | **Up to date with `main` — Discover Home avoids promoting finished series, shows `Continue watching` → `/series/:id` for watched-but-unfinished promotions; published to Closed Testing (`alpha`) & `internal` (`editId 10657869908011832399`)** |
+| **Website / API (`lingyingdrama.com`)** | `1.2.9` web bundle (`e7143b85-1260-44b4-b088-651cc662fa9b` / `38128323-f416-4013-bc35-33ec9d30d877`) | `2026-12-18 19:53:00 +08:00` | **Live in production on Cloudflare Workers (`GET /api/history` series completion + Discover Home smart promotions + My List unlocked series)** |
 
 ---
 
 ## Action Checklist for the Windows / Android Agent
 
-All `2026-12-17` and `2026-12-18` iOS & shared mobile UI updates (`23738c6`, `e9a3bc4`, `faf6356`, `7976ebb`, `18e53e9`, `7ec0cce`) are now merged, synced into `mobile/android/`, tested, built as **`1.2.7` (`versionCode 13`)**, paired with live `ACTIVE` Google Play `$20/$50/$99` wallet funding SKUs (`lingying_wallet_20usd`, `lingying_wallet_50usd`, `lingying_wallet_99usd`), and published to Google Play **Closed Testing (`alpha`)** and **`internal`**.
+All `2026-12-17` and `2026-12-18` iOS & shared mobile UI updates (`23738c6`, `e9a3bc4`, `faf6356`, `7976ebb`, `18e53e9`, `7ec0cce`, `4b302e5`, `39b518e`) are now merged, synced into `mobile/android/`, tested (`33/33` passed), built as **`1.2.8` (`versionCode 14`)**, and published to Google Play **Closed Testing (`alpha`)** and **`internal`** (`editId 16249876917913333513`) along with the updated 5-locale **`LingYing - Watch Drama Freely`** Play Store listing.
 
 1. **Sync New Mobile Pass Icon Assets into Android (`mobile/android/`):**
    - Run `npm run build` and `cd mobile && npx cap sync android` so the new amethyst-and-gold smartphone + video play icon is bundled into `mobile/android/app/src/main/assets/public/images/mobile-pass-icon.png`:
