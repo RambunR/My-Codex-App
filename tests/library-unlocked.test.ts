@@ -75,3 +75,21 @@ test('GET /api/series?unlocked=true returns only series with paid unlocked episo
   assert.deepEqual(savedRes.data.series.map((s:any)=>s.id),[savedOnly.id]);
   assert.equal(savedRes.data.series[0].unlocked_episodes,0);
 });
+
+test('GET /api/series reports watch_status as unwatched, in_progress, or finished for signed-in viewers',async()=>{
+  const unwatched=createSeries('Unwatched Drama',3);
+  const inProgress=createSeries('In Progress Drama',3);
+  const finished=createSeries('Finished Drama',3);
+
+  // Watch part of episode 1 of inProgress (not finished series)
+  assert.equal((await request(`/api/episodes/${inProgress.ep1}/progress`,viewer,{seconds:30})).status,200);
+  // Finish final episode (ep3, duration=60s) of finished
+  assert.equal((await request(`/api/episodes/${finished.ep3}/progress`,viewer,{seconds:60})).status,200);
+
+  const listRes=await request('/api/series',viewer);
+  assert.equal(listRes.status,200);
+  const byId=new Map<string,any>(listRes.data.series.map((s:any)=>[s.id,s]));
+  assert.equal(byId.get(unwatched.id)?.watch_status,'unwatched');
+  assert.equal(byId.get(inProgress.id)?.watch_status,'in_progress');
+  assert.equal(byId.get(finished.id)?.watch_status,'finished');
+});

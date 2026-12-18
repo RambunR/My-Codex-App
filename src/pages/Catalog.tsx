@@ -39,14 +39,17 @@ export function Home(){
   const[genre,setGenre]=useState('all');const all=data?.series||[];
   useSearchMetadata(staticSearchDocument('/',searchClientOrigin(),all.map(searchSeriesFromPublic)));
   const featured=useApi<{series:Series[]}>('/api/series?featured=true');
-  const highlights=(featured.data?.series??all).filter(series=>series.featured===1&&series.episode_count>0);
+  const prioritizeUnfinished=(list:Series[])=>{const unfinished=list.filter(series=>series.watch_status!=='finished');return unfinished.length>0?unfinished:list;};
+  const allHighlights=(featured.data?.series??all).filter(series=>series.featured===1&&series.episode_count>0);
+  const highlights=prioritizeUnfinished(allHighlights);
+  const heroFallback=all.find(series=>series.episode_count>0&&series.watch_status!=='finished')||all[0];
   const heroAvailable=highlights.length>0||all.length>0;
   const heroLoading=(featured.loading&&!featured.data)||(loading&&!heroAvailable);
   const heroError=error??featured.error;
-  const filtered=all.filter(s=>genre==='all'||(genre==='ai'?s.creation_type!=='human':genre==='animation'?s.format==='animation'||s.format==='anime-donghua'||s.format==='motion-comic'||s.genres.includes('animation'):s.genres.includes(genre)));
+  const filtered=prioritizeUnfinished(all.filter(s=>genre==='all'||(genre==='ai'?s.creation_type!=='human':genre==='animation'?s.format==='animation'||s.format==='anime-donghua'||s.format==='motion-comic'||s.genres.includes('animation'):s.genres.includes(genre))));
   const history=useApi<{history:Series[]}>(user?'/api/history':undefined);
   const mobileSub=useApi<{month?:string;included_count:number;series:Series[]}>('/api/mobile-subscription');
-  const mobileExclusiveSeries=(mobileSub.data?.series||[]).slice(0,20);
+  const mobileExclusiveSeries=prioritizeUnfinished(mobileSub.data?.series||[]).slice(0,20);
   const mobileSectionTitle=locale==='zh-TW'?'本月手機會員專屬免費短劇':locale==='zh-CN'?'本月手机会员专属免费短剧':locale==='ja'?'今月のモバイル会員限定・無料ドラマ':locale==='ko'?'이달의 모바일 구독 전용 무료 드라마':"This Month's Free Mobile-Exclusive Dramas";
   const mobileSectionDesc=locale==='zh-TW'?'每月精選 20 部免費短劇，僅限手機 App 月費會員（HK$88/月）免費觀看':locale==='zh-CN'?'每月精选 20 部免费短剧，仅限手机 App 月费会员（HK$88/月）免费观看':locale==='ja'?'モバイルパス（月額HK$88）会員限定の今月の無料対象作品':locale==='ko'?'모바일 패스(월 HK$88) 앱 구독 회원 전용 이달의 무료 드라마':'Curated monthly lineup free exclusively in the mobile app for HK$88/mo subscribers';
   const creatorPassEyebrow=locale==='zh-TW'?'創作者通行證':locale==='zh-CN'?'创作者通行证':locale==='ja'?'クリエイターパス':locale==='ko'?'크리에이터 패스':'CREATOR PASS';
@@ -69,7 +72,7 @@ export function Home(){
       </Link>
     )}
     <div className="home-heading"><div><span className="eyebrow"><span className="tiny-dot"/>{t('heroEyebrow')}</span><h1>{t('heroTitle').replace('\n',' ')}</h1></div><span className="home-heading-note"><Globe2 size={15}/>{t('worldTitle')}</span></div>
-    {heroLoading?<div className="hero hero-bounded skeleton"/>:heroAvailable?<SuggestedHero suggestions={highlights} fallback={all[0]}/>:heroError?<ErrorState error={heroError} retry={()=>{refresh();featured.refresh();}}/>:<Empty title={t('noResults')} action={<Link to="/studio" className="button primary">{t('startCreating')}</Link>}/>}
+    {heroLoading?<div className="hero hero-bounded skeleton"/>:heroAvailable?<SuggestedHero suggestions={highlights} fallback={heroFallback}/>:heroError?<ErrorState error={heroError} retry={()=>{refresh();featured.refresh();}}/>:<Empty title={t('noResults')} action={<Link to="/studio" className="button primary">{t('startCreating')}</Link>}/>}
     <div className="genre-bar" role="group" aria-label={t('genre')}>{['all','romance','romantic-comedy','fantasy','thriller','drama','comedy','sci-fi','animation','ai'].map(g=><button key={g} className={genre===g?'active':''} aria-pressed={genre===g} onClick={()=>setGenre(g)}>{g==='ai'&&<Sparkles size={14}/>} {t(g==='ai'?'aiStories':g==='all'?'all':g==='animation'?formatKey(g):genreKey(g))}</button>)}<Link to="/browse" className="genre-more" aria-label={t('allGenres')}><SlidersHorizontal size={17}/></Link></div>
     {isNativeApp()&&!isIOSApp()&&(
       <button type="button" className="creator-pass-home-banner" onClick={()=>void openExternalUrl('https://lingyingdrama.com/studio')}>

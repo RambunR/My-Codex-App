@@ -6,6 +6,7 @@ import {type Series} from '../../shared/config';
 import {useI18n,type Key} from '../i18n';
 import {spokenLanguageName} from '../spoken-language-locales';
 import {apiUrl} from '../api';
+import {isNativeApp} from '../native';
 import {CoverArtwork,CoverWatermark} from './CoverArtwork';
 
 const DWELL_MS=8000,FADE_MS=280;
@@ -131,6 +132,8 @@ export function SuggestedHero({suggestions,fallback}:{suggestions:Series[];fallb
   },[hero?.id,hero?.title,hero?.description,locale]);
   if(!hero)return null;
   const suggested=suggestions.some(series=>series.id===hero.id);
+  const continuing=hero.watch_status==='in_progress';
+  const primaryTo=continuing?`/series/${hero.id}`:(hero.first_episode_id?`/watch/${hero.id}/${hero.first_episode_id}`:`/series/${hero.id}`);
   return <section className={`hero hero-bounded hero-${hero.genres[0]} ${hero.demo===1?'':'hero-user-artwork'}`} aria-label={hero.title} data-suggested-carousel={suggestions.length>1?'true':'false'} data-carousel-phase={phase} data-autoplay={rotating?'running':'paused'}
     onPointerMove={updatePointerPause}
     onPointerLeave={event=>{if(event.pointerType!=='touch')setHoverPaused(false);}}
@@ -143,9 +146,9 @@ export function SuggestedHero({suggestions,fallback}:{suggestions:Series[];fallb
     <div ref={heroCopyRef} className={`hero-copy${heroScroll.copyOverflow?' is-scrollable':''}`} tabIndex={heroScroll.copyOverflow?0:undefined} role="group" aria-label={t('aboutSeries')} inert={phase!=='idle'} aria-hidden={phase!=='idle'?true:undefined}>
       <div className="hero-story-meta"><div className="spotlight"><span/>{t(suggested?'suggestedByLingYing':'newReleases')}</div><div className="hero-pills"><span>{t(`genre_${hero.genres[0]}` as Key)}</span><i/><span>{spokenLanguageName(hero.language,locale)}</span><i/><span>{hero.episode_count} {t('episodes')}</span></div></div>
       <h2 className={seriesTitleClass(hero.language)}><Link to={`/series/${hero.id}`}>{hero.title}</Link></h2>
-      <div className="hero-buttons"><Link className="button hero-play" to={hero.first_episode_id?`/watch/${hero.id}/${hero.first_episode_id}`:`/series/${hero.id}`}><Play size={17} fill="currentColor"/>{t('watchNow')}</Link><Link className="button hero-details" to={`/series/${hero.id}`}><Plus size={19}/>{t('aboutSeries')}</Link></div>
+      <div className="hero-buttons"><Link className="button hero-play" to={primaryTo}><Play size={17} fill="currentColor"/>{t(continuing?'continueWatching':'watchNow')}</Link><Link className="button hero-details" to={`/series/${hero.id}`}><Plus size={19}/>{t('aboutSeries')}</Link></div>
       <div className="hero-synopsis-wrap"><div ref={synopsisRef} className="hero-synopsis" tabIndex={0} role="region" aria-label={t('description')} onScroll={measureHeroScroll}><p>{hero.description}</p></div>{heroScroll.synopsisMore&&<span className="hero-synopsis-more" aria-hidden="true"><ChevronDown size={15}/></span>}</div>
-      {hero.free_episodes>0&&<span className="hero-free"><span className="free-dot"/>{t('freeAccess')}</span>}
+      {hero.free_episodes>0&&!isNativeApp()&&<span className="hero-free"><span className="free-dot"/>{t('freeAccess')}</span>}
     </div>
   </section>;
 }

@@ -95,6 +95,31 @@ function paidUnlockedEpisodeCount(userId: string, seriesId: string) {
   }
   return Number(one<{ n: number }>('SELECT COUNT(DISTINCT p.episode_id) AS n FROM purchases p JOIN episodes e ON e.id=p.episode_id WHERE p.user_id=? AND e.series_id=? AND p.price_micros>0', userId, seriesId)?.n || 0);
 }
+function seriesWatchStatus(userId: string, seriesId: string): 'unwatched' | 'in_progress' | 'finished' {
+  const summary = one<{ total: number; started: number; finished_count: number; last_finished: number }>(
+    `SELECT
+       COUNT(*) AS total,
+       SUM(CASE WHEN p.episode_id IS NOT NULL AND p.seconds > 0 THEN 1 ELSE 0 END) AS started,
+       SUM(CASE WHEN p.episode_id IS NOT NULL AND ${episodeDurationSql('e')} > 0 AND (p.seconds >= ${episodeDurationSql('e')} - 3 OR p.seconds >= ${episodeDurationSql('e')} * 0.92) THEN 1 ELSE 0 END) AS finished_count,
+       MAX(CASE WHEN e.number = (SELECT MAX(last_ep.number) FROM episodes last_ep WHERE last_ep.series_id = e.series_id)
+                 AND p.episode_id IS NOT NULL
+                 AND ${episodeDurationSql('e')} > 0
+                 AND (p.seconds >= ${episodeDurationSql('e')} - 3 OR p.seconds >= ${episodeDurationSql('e')} * 0.92)
+                THEN 1 ELSE 0 END) AS last_finished
+     FROM episodes e
+     LEFT JOIN progress p ON p.episode_id = e.id AND p.user_id = ?
+     WHERE e.series_id = ?`,
+    userId,
+    seriesId
+  );
+  const total = Number(summary?.total || 0);
+  const started = Number(summary?.started || 0);
+  if (total === 0 || started === 0) return 'unwatched';
+  const finishedCount = Number(summary?.finished_count || 0);
+  const lastFinished = Number(summary?.last_finished || 0);
+  if (lastFinished === 1 || finishedCount >= total) return 'finished';
+  return 'in_progress';
+}
 function serializeSeries(s: Record<string, any>, userId?: string, privateView=false) {
   const { cover_key, cover_bytes,creator_id,...safe } = s;
   const {publisher,publisher_profile_id}=seriesPublisher(s);
@@ -105,6 +130,7 @@ function serializeSeries(s: Record<string, any>, userId?: string, privateView=fa
     liked:!!(userId&&one('SELECT 1 FROM series_likes WHERE user_id=? AND series_id=?',userId,s.id)),
     saved: !!(userId && one('SELECT 1 FROM saves WHERE user_id=? AND series_id=?', userId, s.id)),
     unlocked_episodes: userId ? paidUnlockedEpisodeCount(userId, s.id) : 0,
+    ...(userId ? { watch_status: seriesWatchStatus(userId, s.id) } : {}),
     mobile_subscription_free: isSeriesInMobileSubscription(s.id) };
 }
 function isMobileAppRequest(req: Request) {

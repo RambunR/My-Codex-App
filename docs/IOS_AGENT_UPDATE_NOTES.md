@@ -7,13 +7,13 @@
 
 ---
 
-## Current Platform Sync Status (as of `2026-12-18 19:03 +08:00`)
+## Current Platform Sync Status (as of `2026-12-18 20:12 +08:00`)
 
 | Platform | Current Version | Build / Deploy Ref | Last Updated (`+08:00`) | Status |
 |---|---|---|---|---|
-| **Website / API (`lingyingdrama.com`)** | `1.2.7+` web bundle | Worker `e54ce80d-16e4-4e05-b50f-7bd075f53e3d` | `2026-12-18 18:56:00 +08:00` | **Live in production** (`GET /api/series?unlocked=true`, My List unlocked series tab/section, fullscreen auto-fade episode controls + tap-to-reveal, custom nav icons, `$20/$50/$99` StoreKit 2 & Play wallet verification, Mobile Pass admin bulk filter) |
-| **Android App (`mobile/android`)** | `1.2.7` (`versionCode 13`) | Play `alpha` + `internal` (`editId 06419715255291021192`) | `2026-12-18 18:39:00 +08:00` | **Published `v1.2.7` to Closed Testing (`alpha`) & `internal`; next sync should pull My List unlocked series, fullscreen auto-fade episode controls, and updated `LingYing - Watch Drama Freely` `store-listing.json`** |
-| **iOS App (`mobile/ios`)** | `1.2.6` (`CURRENT_PROJECT_VERSION = 13`) | App Store Connect (`6847164600`) — Build `13` uploaded for TestFlight `Internal Team` | `2026-12-18 19:02:32 +08:00` | **Build `13` (`1.2.6`) archived & uploaded to App Store Connect (auto-distributes to TestFlight `Internal Team` once Apple finishes processing); includes My List unlocked series, fullscreen auto-fade episode controls, and `LingYing - Watch Drama Freely` 5-locale App Information & Store Listing** |
+| **Website / API (`lingyingdrama.com`)** | `1.2.7+` web bundle | Worker `38128323-f416-4013-bc35-33ec9d30d877` | `2026-12-18 19:51:28 +08:00` | **Live in production** (Discover promotion watch-status skip-finished + `"Continue watching"` → `/series/:id`, `GET /api/series?unlocked=true`, My List unlocked series, fullscreen auto-fade episode controls) |
+| **Android App (`mobile/android`)** | `1.2.7` (`versionCode 13`) | Play `alpha` + `internal` (`editId 06419715255291021192`) | `2026-12-18 18:39:00 +08:00` | **Published `v1.2.7` to Closed Testing (`alpha`) & `internal`; next sync should pull Discover promotion watch-status logic, My List unlocked series, fullscreen auto-fade episode controls, and updated `LingYing - Watch Drama Freely` `store-listing.json`** |
+| **iOS App (`mobile/ios`)** | `1.2.6` (`CURRENT_PROJECT_VERSION = 14`) | App Store Connect (`6847164600`) — Build `14` (`VALID`) attached to `1.2.6 Prepare for Submission` | `2026-12-18 20:12:00 +08:00` | **Build `14` (`1.2.6`) attached & `VALID` on App Store Connect + TestFlight `Internal Team`; 50 fresh Build 14 native-iOS screenshots (iPhone + iPad × 5 locales) & 10 pure-art Apple-policy-compliant Header/Search Results banners prepared; ready for submission** |
 
 ---
 
@@ -37,6 +37,14 @@
 ---
 
 ## Chronological Version & Timestamped Update Log
+
+### `2026-12-18 20:12:00 +08:00` — Discover Promotion Watch-Status Logic, iOS Build `14` Attached & Apple-Policy Header/Screenshot Overhaul (`38128323-f416-4013-bc35-33ec9d30d877`)
+- **Targets:** Website / API (`https://lingyingdrama.com`) + Shared UI (`src/components/SuggestedHero.tsx`, `src/pages/Catalog.tsx`, `server/app.ts`, `shared/config.ts`) + iOS App (`1.2.6`, Build `14` attached on App Store Connect `6847164600`) + Store Assets (`marketing/store-listing/ios-2026-12-18*`, `mobile/release/ios-store-listing.json`) + Global Skill (`~/.gemini/config/skills/ios-store-listing/`)
+- **Cloudflare Worker Version ID:** `38128323-f416-4013-bc35-33ec9d30d877` (`wrangler deploy --keep-vars`)
+- **Summary:**
+  - **Discover Home Promotion Smart Watch-Status (`server/app.ts`, `shared/config.ts`, `Catalog.tsx`, `SuggestedHero.tsx`):** Added `watch_status` (`unwatched` / `in_progress` / `finished`) to serialized series for signed-in users. Discover hero & promotional shelves now avoid promoting series the user has already finished watching (falling back gracefully only if all candidates are finished); started-but-unfinished promoted series display **`Continue watching`** instead of `"Watch now"` and navigate directly to `/series/:id`. Also hid `"Free to start. No sign-in needed."` on `isNativeApp()`.
+  - **iOS Build `14` (`1.2.6 (14)`) Archived, Uploaded & Attached:** Synced `cap sync ios`, bumped `CURRENT_PROJECT_VERSION` to `14`, uploaded via Xcode 26.6 (`34386860-4f71-44bf-ac82-572387cdcf1d`, `VALID`), and attached Build `14` to Version `1.2.6 (Prepare for Submission)`.
+  - **Apple Policy Overhaul for Header, Search Results & Screenshots:** Regenerated 10 pure-art **Header (`3840×1646`)** & **Search Results (`3840×2560`)** assets (zero device frames, zero UI pills/buttons, zero prices, zero `"Free"` claims, zero `"Original"` text) and 50 fresh signed-in Build `14` native-iOS screenshots (25 iPhone `1290×2796` + 25 iPad `2048×2732`, unclipped custom bottom nav, zero web-only features, zero hardcoded prices in marketing copy, 1-to-1 screen/headline parity), cleaned `promotionalText` & Chinese `keywords` in App Store Connect, and permanently codified all rules into `ios-store-listing/SKILL.md` and `validate_ios_assets.py`.
 
 ### `2026-12-18 18:56:00 +08:00` — Live Deploy (`e54ce80d-16e4-4e05-b50f-7bd075f53e3d`), My List Unlocked Series, Fullscreen Auto-Fade Episode Controls, App Rename & TestFlight Setup
 - **Targets:** Website / API (`https://lingyingdrama.com`) + Shared Web/Mobile UI (`src/pages/Catalog.tsx`, `src/pages/Watch.tsx`, `src/components/BrandedVideo.tsx`, `src/branded-video.css`, `src/ui.tsx`, `src/i18n.tsx`, `src/series-card-access.css`) + iOS Capacitor Sync (`mobile/ios`) + App Store Connect (`6847164600`) + Store Metadata (`mobile/release/ios-store-listing.json`, `mobile/release/store-listing.json`, `mobile/release/app-content-declarations.md`)

@@ -7,13 +7,13 @@
 
 ---
 
-## Current Platform Sync Status (as of `2026-12-18 19:03 +08:00`)
+## Current Platform Sync Status (as of `2026-12-18 20:12 +08:00`)
 
 | Platform | Current Version | Last Updated (`+08:00`) | Status |
 |---|---|---|---|
-| **iOS App (`mobile/ios`)** | `1.2.6` (`CURRENT_PROJECT_VERSION = 13`) | `2026-12-18 19:02:32 +08:00` | **Build `13` (`1.2.6`) archived & uploaded to App Store Connect (`6847164600`) for TestFlight `Internal Team` (includes My List unlocked series, fullscreen auto-fade episode controls, and `LingYing - Watch Drama Freely` 5-locale listing)** |
-| **Android App (`mobile/android`)** | `1.2.7` (`versionCode 13`) | `2026-12-18 18:39:00 +08:00` | **Published `v1.2.7` to Closed Testing (`alpha`) & `internal`; next sync should pull My List unlocked series, fullscreen auto-fade episode controls, and updated `LingYing - Watch Drama Freely` `store-listing.json`** |
-| **Website / API (`lingyingdrama.com`)** | `1.2.7+` web bundle (`e54ce80d-16e4-4e05-b50f-7bd075f53e3d`) | `2026-12-18 18:56:00 +08:00` | **Live in production on Cloudflare Workers (`GET /api/series?unlocked=true`, My List unlocked series, fullscreen auto-fade episode controls)** |
+| **iOS App (`mobile/ios`)** | `1.2.6` (`CURRENT_PROJECT_VERSION = 14`) | `2026-12-18 20:12:00 +08:00` | **Build `14` (`1.2.6`, `VALID`) attached to `1.2.6 Prepare for Submission` on App Store Connect (`6847164600`) with Discover promotion watch-status logic, My List unlocked series, fullscreen auto-fade controls, 50 fresh native-iOS screenshots & 10 pure-art Header/Search Results banners** |
+| **Android App (`mobile/android`)** | `1.2.7` (`versionCode 13`) | `2026-12-18 18:39:00 +08:00` | **Published `v1.2.7` to Closed Testing (`alpha`) & `internal`; next sync should pull Discover promotion watch-status logic, My List unlocked series, fullscreen auto-fade episode controls, and updated `LingYing - Watch Drama Freely` `store-listing.json`** |
+| **Website / API (`lingyingdrama.com`)** | `1.2.7+` web bundle (`38128323-f416-4013-bc35-33ec9d30d877`) | `2026-12-18 19:51:28 +08:00` | **Live in production on Cloudflare Workers (Discover promotion watch-status skip-finished + Continue watching, `GET /api/series?unlocked=true`, My List unlocked series, fullscreen auto-fade episode controls)** |
 
 ---
 
@@ -37,6 +37,14 @@ All `2026-12-17` and `2026-12-18` iOS & shared mobile UI updates (`23738c6`, `e9
 ---
 
 ## Chronological iOS & Shared UI Update Log
+
+### `2026-12-18 20:12:00 +08:00` — Discover Promotion Watch-Status Logic & iOS Build `14` Release Prep (`38128323-f416-4013-bc35-33ec9d30d877`)
+- **Targets:** Website / API (`https://lingyingdrama.com`) + Shared UI (`src/components/SuggestedHero.tsx`, `src/pages/Catalog.tsx`, `server/app.ts`, `shared/config.ts`) + iOS App (`1.2.6`, Build `14` attached on App Store Connect `6847164600`)
+- **Cloudflare Worker Version ID:** `38128323-f416-4013-bc35-33ec9d30d877` (`wrangler deploy --keep-vars`)
+- **Key Changes:**
+  - Added `watch_status` (`unwatched` / `in_progress` / `finished`) in `server/app.ts` + `shared/config.ts`; Discover hero & promotional shelves now avoid promoting series the user already finished watching, and started-but-unfinished hero promotions switch `"Watch now"` → **`Continue watching`** linking directly to `/series/:id`.
+  - Hid `"Free to start. No sign-in needed."` in `SuggestedHero.tsx` when `isNativeApp()` is true.
+  - Uploaded & attached iOS **Build `14`** (`1.2.6 (14)`) with 50 fresh Apple-policy-compliant iPhone/iPad screenshots and 10 pure-art Header/Search Results banners (`marketing/store-listing/ios-2026-12-18*`).
 
 ### `2026-12-18 18:56:00 +08:00` — Live Deploy (`e54ce80d-16e4-4e05-b50f-7bd075f53e3d`), My List Unlocked Series, Fullscreen Auto-Fade Episode Controls & App Rename (`LingYing - Watch Drama Freely`)
 - **Targets:** Website / API (`https://lingyingdrama.com`) + Shared Web/Mobile UI (`src/pages/Catalog.tsx`, `src/pages/Watch.tsx`, `src/components/BrandedVideo.tsx`, `src/branded-video.css`, `src/ui.tsx`, `src/i18n.tsx`, `src/series-card-access.css`) + iOS Capacitor Sync (`mobile/ios`) + Store Metadata (`mobile/release/store-listing.json`, `mobile/release/ios-store-listing.json`, `mobile/release/app-content-declarations.md`)
