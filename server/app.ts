@@ -281,6 +281,70 @@ export function createApp() {
     const body = z.object({ name: z.string().trim().min(2).max(60), language }).parse(req.body);
     run('UPDATE users SET name=?,language=? WHERE id=?', body.name, body.language, req.user!.id); res.json({ user: getUser(req.user!.id) });
   });
+  const deleteAccountHandler = async (req: express.Request, res: express.Response) => {
+    const userId = req.user!.id;
+    assert(req.user!.role !== 'admin' && userId !== config.platformOwnerUserId, 403, 'ADMIN_ACCOUNT_PROTECTED', 'Administrator accounts cannot be deleted from self-service settings.');
+    const body = z.object({
+      confirm: z.literal('DELETE'),
+      password: z.string().max(128).optional(),
+      email: z.string().trim().max(254).optional(),
+    }).parse(req.body || {});
+    const row = one<{ id: string; email: string; password_hash: string }>('SELECT id,email,password_hash FROM users WHERE id=?', userId);
+    assert(row, 404, 'NOT_FOUND', 'Account not found.');
+    const hasPwd = /^[a-f0-9]{32}:[a-f0-9]{128}$/i.test(row.password_hash);
+    if (hasPwd) {
+      assert(typeof body.password === 'string' && body.password.length > 0 && await verifyPassword(body.password, row.password_hash), 401, 'INVALID_PASSWORD', 'Your current password is incorrect.');
+    } else {
+      assert(typeof body.email === 'string' && body.email.toLowerCase() === row.email.toLowerCase(), 401, 'INVALID_CONFIRMATION', 'Please enter your account email address to confirm deletion.');
+    }
+
+    const tableExists = (name: string) => !!one("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?", name);
+    let mode: 'erased' | 'anonymized' = 'erased';
+    transaction(() => {
+      const cleanup: Array<[string, string]> = [
+        ['sessions', 'user_id'],
+        ['media_tickets', 'user_id'],
+        ['account_email_verifications', 'user_id'],
+        ['account_email_tokens', 'user_id'],
+        ['oauth_identities', 'user_id'],
+        ['oauth_attempts', 'user_id'],
+        ['apple_identities', 'user_id'],
+        ['apple_oauth_attempts', 'user_id'],
+        ['wechat_identities', 'user_id'],
+        ['wechat_oauth_attempts', 'user_id'],
+        ['saves', 'user_id'],
+        ['progress', 'user_id'],
+        ['series_likes', 'user_id'],
+        ['series_comment_likes', 'user_id'],
+        ['series_comments', 'author_id'],
+        ['mobile_subscriptions', 'user_id'],
+        ['mobile_subscription_apple', 'user_id'],
+        ['mobile_oauth_codes', 'user_id'],
+      ];
+      for (const [tbl, col] of cleanup) {
+        if (tableExists(tbl)) run(`DELETE FROM ${tbl} WHERE ${col}=?`, userId);
+      }
+      try {
+        run('SAVEPOINT delete_user_row');
+        run('DELETE FROM users WHERE id=?', userId);
+        run('RELEASE SAVEPOINT delete_user_row');
+      } catch {
+        run('ROLLBACK TO SAVEPOINT delete_user_row');
+        run('RELEASE SAVEPOINT delete_user_row');
+        mode = 'anonymized';
+        run(
+          "UPDATE users SET name='Deleted User', email=?, password_hash=?, publisher_active=0, stripe_account_id=NULL, language='en' WHERE id=?",
+          `deleted+${userId}@deleted.invalid`,
+          `!deleted:${crypto.randomBytes(32).toString('hex')}`,
+          userId,
+        );
+      }
+    });
+    destroySession(req, res, true);
+    res.json({ ok: true, deleted: true, mode });
+  };
+  app.post('/api/account/delete', requireAuth, rateLimit('account-delete', 10, 15 * 60_000), deleteAccountHandler);
+  app.delete('/api/account', requireAuth, rateLimit('account-delete', 10, 15 * 60_000), deleteAccountHandler);
   app.get('/api/series', (req,res) => {
     const query = z.object({ q: z.string().max(120).optional(), language: spokenLanguage.optional(), genre: z.enum(GENRES).optional(),theme:z.enum(STORY_THEMES).optional(),format:z.enum(SERIES_FORMATS).optional(),access:z.enum(SERIES_ACCESS_FILTERS).optional(),featured:z.enum(['true']).optional(),mobile_pass:z.enum(['true']).optional(), sort: z.enum(['popular','new','saved']).optional(), saved: z.enum(['true']).optional(), unlocked: z.enum(['true']).optional(), creation: z.enum(CREATION_TYPES).optional() }).parse(req.query);
     const conditions = ["s.status='published'",publicSeriesAllowedSql('s')]; const params: any[] = []; const orderParams: any[] = [];

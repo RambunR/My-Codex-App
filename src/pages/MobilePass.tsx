@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { Check, Crown, Play, RotateCcw, ShieldCheck, Sparkles } from 'lucide-react';
+import { Check, Crown, Play, RotateCcw, Settings, ShieldCheck, Sparkles } from 'lucide-react';
 import { post, useApi } from '../api';
 import { useApp } from '../context';
 import { useI18n } from '../i18n';
@@ -30,30 +30,55 @@ export function MobilePass() {
   const { data, loading, error, refresh } = useApi<MobileSubResponse>('/api/mobile-subscription');
   const [busy, setBusy] = useState(false);
   const [restoring, setRestoring] = useState(false);
+  const [managing, setManaging] = useState(false);
+  const [storePrice, setStorePrice] = useState<string>('');
   const reconciled = useRef('');
 
   const iosApp = isIOSApp();
+
+  useEffect(() => {
+    if (!iosApp) return;
+    const apple = getAppleBilling();
+    if (!apple?.queryInAppProducts) return;
+    apple.queryInAppProducts({ productIds: [MOBILE_SUBSCRIPTION_PRODUCT_ID] })
+      .then(res => {
+        const match = (res.products || []).find(p => p.productId === MOBILE_SUBSCRIPTION_PRODUCT_ID);
+        if (match?.formattedPrice) setStorePrice(match.formattedPrice);
+      })
+      .catch(() => {});
+  }, [iosApp]);
   const isZhTW = locale === 'zh-TW';
   const isZhCN = locale === 'zh-CN';
   const isJa = locale === 'ja';
   const isKo = locale === 'ko';
 
+  const unitPrice = storePrice || 'HK$88';
+  const periodUnit = isZhTW || isZhCN || isJa ? '月' : isKo ? '월' : 'month';
+  const formattedPeriodPrice = `${unitPrice} / ${periodUnit}`;
+
   const copy = {
     eyebrow: isZhTW ? '手機專屬會員方案' : isZhCN ? '手机专属会员方案' : isJa ? 'モバイル限定パス' : isKo ? '모바일 전용 패스' : 'MOBILE SUBSCRIPTION PLAN',
     title: isZhTW ? '靈映手機月費通行證' : isZhCN ? '灵映手机月费通行证' : isJa ? 'LingYing モバイルパス' : isKo ? 'LingYing 모바일 패스' : 'LingYing Mobile Pass',
     subtitle: isZhTW
-      ? '每月 HK$88，無限暢看管理員精選 20+ 部熱門豎屏短劇，隨時可取消。'
+      ? `每月 ${unitPrice}，無限暢看管理員精選 20+ 部熱門豎屏短劇，隨時可取消。`
       : isZhCN
-        ? '每月 HK$88，无限畅看管理员精选 20+ 部热门竖屏短剧，随时可取消。'
+        ? `每月 ${unitPrice}，无限畅看管理员精选 20+ 部热门竖屏短剧，随时可取消。`
         : isJa
-          ? '月額 HK$88 で厳選 20 作品以上の縦型ドラマが見放題。いつでも解約可能。'
+          ? `月額 ${unitPrice} で厳選 20 作品以上の縦型ドラマが見放題。いつでも解約可能。`
           : isKo
-            ? '월 HK$88로 엄선된 20편 이상의 인기 세로형 드라마를 자유롭게 감상하세요.'
-            : 'HK$88 / month for unlimited access to 20+ selected short drama series. Cancel anytime.',
-    priceLabel: isZhTW ? 'HK$88 / 月' : isZhCN ? 'HK$88 / 月' : isJa ? 'HK$88 / 月' : isKo ? 'HK$88 / 월' : 'HK$88 / month',
+            ? `월 ${unitPrice}로 엄선된 20편 이상의 인기 세로형 드라마를 자유롭게 감상하세요.`
+            : `${formattedPeriodPrice} for unlimited access to 20+ selected short drama series. Cancel anytime.`,
+    priceLabel: formattedPeriodPrice,
     activeBadge: isZhTW ? '會員生效中' : isZhCN ? '会员生效中' : isJa ? '加入中' : isKo ? '구독 중' : 'Active Pass',
-    subscribeBtn: isZhTW ? '立即訂閱 · HK$88 / 月' : isZhCN ? '立即订阅 · HK$88 / 月' : isJa ? '登録する · HK$88 / 月' : isKo ? '구독하기 · HK$88 / 월' : 'Subscribe · HK$88 / month',
-    signInBtn: isZhTW ? '登入後訂閱 · HK$88 / 月' : isZhCN ? '登录后订阅 · HK$88 / 月' : isJa ? 'サインインして登録' : isKo ? '로그인 후 구독하기' : 'Sign in to Subscribe · HK$88/mo',
+    subscribeBtn: isZhTW ? `立即訂閱 · ${formattedPeriodPrice}` : isZhCN ? `立即订阅 · ${formattedPeriodPrice}` : isJa ? `登録する · ${formattedPeriodPrice}` : isKo ? `구독하기 · ${formattedPeriodPrice}` : `Subscribe · ${formattedPeriodPrice}`,
+    signInBtn: isZhTW ? `登入後訂閱 · ${formattedPeriodPrice}` : isZhCN ? `登录后订阅 · ${formattedPeriodPrice}` : isJa ? 'サインインして登録' : isKo ? '로그인 후 구독하기' : `Sign in to Subscribe · ${formattedPeriodPrice}`,
+    manageSubBtn: isZhTW ? '管理 / 取消 Apple 訂閱' : isZhCN ? '管理 / 取消 Apple 订阅' : isJa ? 'サブスクリプションを管理・解約' : isKo ? 'Apple 구독 관리 / 해지' : 'Manage / Cancel Subscription',
+    autoRenewOff: (date: string) =>
+      isZhTW ? `已取消自動續訂 · 有效期至 ${date}`
+        : isZhCN ? `已取消自动续订 · 有效期至 ${date}`
+          : isJa ? `自動更新オフ · ${date} まで利用可能`
+            : isKo ? `자동 갱신 해제됨 · ${date}까지 이용 가능`
+              : `Auto-renew off · Access ends ${date}`,
     restoreBtn: iosApp
       ? (isZhTW ? '恢復 App Store 購買' : isZhCN ? '恢复 App Store 购买' : isJa ? '購入を復元' : isKo ? '구매 복원' : 'Restore App Store Purchase')
       : (isZhTW ? '恢復 Google Play 訂閱' : isZhCN ? '恢复 Google Play 订阅' : isJa ? '購入を復元' : isKo ? '구매 복원' : 'Restore Google Play Purchase'),
@@ -250,6 +275,41 @@ export function MobilePass() {
     }
   };
 
+  const manageAppleSubscription = async () => {
+    if (!iosApp || managing) return;
+    setManaging(true);
+    try {
+      const apple = getAppleBilling();
+      if (!apple?.manageSubscriptions) {
+        toast(copy.playUnavailable, true);
+        return;
+      }
+      const res = await apple.manageSubscriptions();
+      const match = (res.purchases || []).find(p => p.productId === MOBILE_SUBSCRIPTION_PRODUCT_ID && p.originalTransactionId);
+      if (match && user) {
+        const verified = await post<{ ok: boolean; user?: any }>('/api/mobile-subscription/apple/verify', {
+          productId: match.productId,
+          transactionId: match.transactionId,
+          originalTransactionId: match.originalTransactionId,
+          signedTransactionInfo: match.signedTransactionInfo,
+          expiryTimeMillis: match.expiryTimeMillis,
+          autoRenewing: match.autoRenewing ?? false,
+          environment: match.environment,
+        });
+        if (verified.user) setUser(verified.user);
+        else await refreshUser();
+        refresh();
+      } else {
+        await refreshUser().catch(() => {});
+        refresh();
+      }
+    } catch (caught) {
+      toast((caught as Error).message, true);
+    } finally {
+      setManaging(false);
+    }
+  };
+
   const expiryText = subscription?.current_period_end
     ? new Date(subscription.current_period_end).toLocaleDateString()
     : '';
@@ -271,7 +331,11 @@ export function MobilePass() {
               </span>
             </div>
             <strong className="mobile-pass-price">{copy.priceLabel}</strong>
-            {active && expiryText && <small className="muted">{copy.renewsOn(expiryText)}</small>}
+            {active && expiryText && (
+              <small className="muted">
+                {subscription?.auto_renew === false ? copy.autoRenewOff(expiryText) : copy.renewsOn(expiryText)}
+              </small>
+            )}
           </div>
           <div className="mobile-pass-perks">
             {copy.perks.map(item => (
@@ -295,10 +359,18 @@ export function MobilePass() {
               </p>
             </div>
           ) : active ? (
-            <a href="#mobile-pass-catalog" className="button primary wide">
-              <Play size={17} fill="currentColor" />
-              {copy.includedHeading} ({data?.included_count ?? 0})
-            </a>
+            <>
+              <a href="#mobile-pass-catalog" className="button primary wide">
+                <Play size={17} fill="currentColor" />
+                {copy.includedHeading} ({data?.included_count ?? 0})
+              </a>
+              {iosApp && (
+                <Button className="button secondary wide" busy={managing} onClick={manageAppleSubscription}>
+                  <Settings size={15} />
+                  {copy.manageSubBtn}
+                </Button>
+              )}
+            </>
           ) : (
             <Button className="button primary wide" busy={busy} onClick={subscribe}>
               <Sparkles size={17} />
@@ -317,10 +389,14 @@ export function MobilePass() {
           <span>
             {iosApp
               ? (isZhTW
-                ? '訂閱將透過您的 Apple 帳號扣款並於當期結束前 24 小時內自動續訂，除非提前至少 24 小時於 Apple 帳號設定中取消。'
+                ? `訂閱將透過您的 Apple 帳號扣款（${formattedPeriodPrice}），並於當期結束前 24 小時內自動續訂，除非提前至少 24 小時於 Apple 帳號設定中取消。 `
                 : isZhCN
-                  ? '订阅将通过您的 Apple 账户扣款并于本期结束前 24 小时内自动续订，除非提前至少 24 小时在 Apple 账户设置中取消。'
-                  : 'Payment will be charged to your Apple Account at confirmation of purchase and automatically renews at HK$88/month unless canceled at least 24 hours before the end of the current period in Apple Account Settings. ')
+                  ? `订阅将通过您的 Apple 账户扣款（${formattedPeriodPrice}），并于本期结束前 24 小时内自动续订，除非提前至少 24 小时在 Apple 账户设置中取消。 `
+                  : isJa
+                    ? `お支払いは購入確定時に Apple Account に課金され（${formattedPeriodPrice}）、現在の期間終了の 24 時間前までに Apple Account の設定から解約しない限り自動更新されます。 `
+                    : isKo
+                      ? `결제는 구매 확인 시 Apple 계정에 청구되며(${formattedPeriodPrice}), 현재 기간 종료 최소 24시간 전에 Apple 계정 설정에서 해지하지 않으면 자동 갱신됩니다. `
+                      : `Payment will be charged to your Apple Account at confirmation of purchase and automatically renews at ${formattedPeriodPrice} unless canceled at least 24 hours before the end of the current period in Apple Account Settings. `)
               : (isZhTW
                 ? '訂閱方案僅解鎖管理員精選之手機會員片單，隨時可於 Google Play 或帳戶設定中取消。'
                 : isZhCN

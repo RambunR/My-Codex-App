@@ -1,6 +1,6 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { ArrowRight, Check, Crown, ExternalLink, Plus, RotateCcw, ShieldCheck, Sparkles, Wallet } from 'lucide-react';
+import { ArrowRight, Check, Crown, ExternalLink, Plus, RotateCcw, Settings, ShieldCheck, Sparkles, Wallet } from 'lucide-react';
 import { post, useApi } from '../api';
 import { useApp } from '../context';
 import { useI18n } from '../i18n';
@@ -24,11 +24,28 @@ export function ShopPage() {
   const { data: subData, refresh: refreshSub } = useApi<MobileSubResponse>('/api/mobile-subscription');
   const [subBusy, setSubBusy] = useState(false);
   const [subRestoring, setSubRestoring] = useState(false);
+  const [subManaging, setSubManaging] = useState(false);
+  const [storePassPrice, setStorePassPrice] = useState('');
+
+  useEffect(() => {
+    if (!iosApp) return;
+    const apple = getAppleBilling();
+    if (!apple?.queryInAppProducts) return;
+    apple.queryInAppProducts({ productIds: [MOBILE_SUBSCRIPTION_PRODUCT_ID] })
+      .then(res => {
+        const match = (res.products || []).find(p => p.productId === MOBILE_SUBSCRIPTION_PRODUCT_ID);
+        if (match?.formattedPrice) setStorePassPrice(match.formattedPrice);
+      })
+      .catch(() => {});
+  }, [iosApp]);
 
   const isZhTW = locale === 'zh-TW';
   const isZhCN = locale === 'zh-CN';
   const isJa = locale === 'ja';
   const isKo = locale === 'ko';
+  const unitPassPrice = storePassPrice || 'HK$88';
+  const passPeriodUnit = isZhTW || isZhCN || isJa ? '月' : isKo ? '월' : 'month';
+  const formattedPassPrice = `${unitPassPrice} / ${passPeriodUnit}`;
 
   const copy = {
     eyebrow: isZhTW ? '靈映商店' : isZhCN ? '灵映商店' : isJa ? 'ショップ' : isKo ? '스토어' : 'LINGYING SHOP',
@@ -46,7 +63,7 @@ export function ShopPage() {
     addFundingBtn: isZhTW ? '儲值加值' : isZhCN ? '钱包充值' : isJa ? 'チャージする' : isKo ? '지갑 충전' : 'Add Funding',
     historyLink: isZhTW ? '交易紀錄' : isZhCN ? '交易记录' : isJa ? '履歴' : isKo ? '거래 내역' : 'History',
     passTitle: isZhTW ? '靈映手機月費通行證' : isZhCN ? '灵映手机月费通行证' : isJa ? 'LingYing モバイルパス' : isKo ? 'LingYing 모바일 패스' : 'LingYing Mobile Pass',
-    passPrice: isZhTW ? 'HK$88 / 月' : isZhCN ? 'HK$88 / 月' : isJa ? 'HK$88 / 月' : isKo ? 'HK$88 / 월' : 'HK$88 / month',
+    passPrice: formattedPassPrice,
     passDesc: isZhTW
       ? '暢看本月精選 20 部手機會員專屬免費短劇，隨時可取消續訂。'
       : isZhCN
@@ -57,7 +74,8 @@ export function ShopPage() {
             ? '이달의 모바일 구독 전용 20편의 드라마를 자유롭게 감상하세요.'
             : 'Watch this month’s curated 20 mobile-exclusive short drama series freely. Cancel anytime.',
     passActive: isZhTW ? '會員生效中' : isZhCN ? '会员生效中' : isJa ? '加入中' : isKo ? '구독 중' : 'Pass Active',
-    subscribeBtn: isZhTW ? '立即訂閱 · HK$88 / 月' : isZhCN ? '立即订阅 · HK$88 / 月' : isJa ? '登録する · HK$88 / 月' : isKo ? '구독하기 · HK$88 / 월' : 'Subscribe · HK$88 / month',
+    subscribeBtn: isZhTW ? `立即訂閱 · ${formattedPassPrice}` : isZhCN ? `立即订阅 · ${formattedPassPrice}` : isJa ? `登録する · ${formattedPassPrice}` : isKo ? `구독하기 · ${formattedPassPrice}` : `Subscribe · ${formattedPassPrice}`,
+    manageSubBtn: isZhTW ? '管理 / 取消 Apple 訂閱' : isZhCN ? '管理 / 取消 Apple 订阅' : isJa ? 'サブスクリプションを管理・解約' : isKo ? 'Apple 구독 관리 / 해지' : 'Manage / Cancel Subscription',
     viewLineupBtn: isZhTW ? '查看本月免費片單' : isZhCN ? '查看本月免费片单' : isJa ? '対象作品を見る' : isKo ? '이달의 무료 작품 보기' : 'View Included Dramas',
     restoreSubBtn: iosApp
       ? (isZhTW ? '恢復 App Store 購買' : isZhCN ? '恢复 App Store 购买' : isJa ? '購入を復元' : isKo ? '구매 복원' : 'Restore App Store Purchase')
@@ -235,6 +253,41 @@ export function ShopPage() {
     }
   };
 
+  const manageAppleSub = async () => {
+    if (!iosApp || subManaging) return;
+    setSubManaging(true);
+    try {
+      const apple = getAppleBilling();
+      if (!apple?.manageSubscriptions) {
+        toast('Apple subscription management is unavailable on this device.', true);
+        return;
+      }
+      const res = await apple.manageSubscriptions();
+      const match = (res.purchases || []).find(p => p.productId === MOBILE_SUBSCRIPTION_PRODUCT_ID && p.originalTransactionId);
+      if (match && user) {
+        const verified = await post<{ ok: boolean; user?: any }>('/api/mobile-subscription/apple/verify', {
+          productId: match.productId,
+          transactionId: match.transactionId,
+          originalTransactionId: match.originalTransactionId,
+          signedTransactionInfo: match.signedTransactionInfo,
+          expiryTimeMillis: match.expiryTimeMillis,
+          autoRenewing: match.autoRenewing ?? false,
+          environment: match.environment,
+        });
+        if (verified.user) setUser(verified.user);
+        else await refreshUser();
+        refreshSub();
+      } else {
+        await refreshUser().catch(() => {});
+        refreshSub();
+      }
+    } catch (caught) {
+      toast((caught as Error).message, true);
+    } finally {
+      setSubManaging(false);
+    }
+  };
+
   return (
     <div className="page shop-page">
       <PageTitle eyebrow={copy.eyebrow} title={copy.title} description={copy.subtitle} />
@@ -293,10 +346,18 @@ export function ShopPage() {
         <div className="shop-pass-actions">
           {native ? (
             passActive ? (
-              <Link to="/mobile-pass" className="button primary wide">
-                <Check size={16} />
-                {copy.viewLineupBtn} ({subData?.included_count ?? 0})
-              </Link>
+              <>
+                <Link to="/mobile-pass" className="button primary wide">
+                  <Check size={16} />
+                  {copy.viewLineupBtn} ({subData?.included_count ?? 0})
+                </Link>
+                {iosApp && (
+                  <Button type="button" className="button secondary wide" busy={subManaging} onClick={manageAppleSub}>
+                    <Settings size={15} />
+                    {copy.manageSubBtn}
+                  </Button>
+                )}
+              </>
             ) : (
               <>
                 <Button type="button" className="button primary wide" busy={subBusy} onClick={subscribePass}>
@@ -326,10 +387,14 @@ export function ShopPage() {
             <ShieldCheck size={14} aria-hidden="true" />
             <span>
               {isZhTW
-                ? '訂閱將透過您的 Apple 帳號扣款並於當期結束前 24 小時內自動續訂，除非提前至少 24 小時於 Apple 帳號設定中取消。 '
+                ? `訂閱將透過您的 Apple 帳號扣款（${formattedPassPrice}），並於當期結束前 24 小時內自動續訂，除非提前至少 24 小時於 Apple 帳號設定中取消。 `
                 : isZhCN
-                  ? '订阅将通过您的 Apple 账户扣款并于本期结束前 24 小时内自动续订，除非提前至少 24 小时在 Apple 账户设置中取消。 '
-                  : 'Payment will be charged to your Apple Account at confirmation of purchase and automatically renews at HK$88/month unless canceled at least 24 hours before the end of the current period in Apple Account Settings. '}
+                  ? `订阅将通过您的 Apple 账户扣款（${formattedPassPrice}），并于本期结束前 24 小时内自动续订，除非提前至少 24 小时在 Apple 账户设置中取消。 `
+                  : isJa
+                    ? `お支払いは購入確定時に Apple Account に課金され（${formattedPassPrice}）、現在の期間終了の 24 時間前までに Apple Account の設定から解約しない限り自動更新されます。 `
+                    : isKo
+                      ? `결제는 구매 확인 시 Apple 계정에 청구되며(${formattedPassPrice}), 현재 기간 종료 최소 24시간 전에 Apple 계정 설정에서 해지하지 않으면 자동 갱신됩니다. `
+                      : `Payment will be charged to your Apple Account at confirmation of purchase and automatically renews at ${formattedPassPrice} unless canceled at least 24 hours before the end of the current period in Apple Account Settings. `}
               <Link to="/terms">Terms</Link> · <Link to="/privacy">Privacy</Link>
             </span>
           </p>

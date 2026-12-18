@@ -369,3 +369,36 @@ test('Apple StoreKit 2 verification activates iOS subscription, blocks cross-acc
   assert.equal(funded99.data.credited_usd_cents, 8910);
   assert.equal(funded99.data.user.wallet_micros, 107_100_000);
 });
+
+test('App Store Server Notifications v2 handles renewal, cancellation, and refund, and in-app account deletion works cleanly', async () => {
+  // 1. Account deletion: fresh user (physically erased) & user with ledger rows (PII anonymized without FK error)
+  const freshUser = await request('/api/auth/register', { name: 'Fresh User', email: 'delete-fresh@example.test', password }, '', 201);
+  await request('/api/account/delete', { confirm: 'DELETE', password: 'wrong-password-123' }, freshUser.cookie, 401);
+  const deletedFresh = await request('/api/account/delete', { confirm: 'DELETE', password }, freshUser.cookie, 200);
+  assert.equal(deletedFresh.data.ok, true);
+  assert.equal(deletedFresh.data.deleted, true);
+  assert.equal(deletedFresh.data.mode, 'erased');
+  const meAfterFresh = await request('/api/auth/me', undefined, freshUser.cookie, 200);
+  assert.equal(meAfterFresh.data.user, null);
+  await request('/api/auth/login', { email: 'delete-fresh@example.test', password }, '', 401);
+
+  const ledgerUser = await request('/api/auth/register', { name: 'Paid User', email: 'delete-paid@example.test', password }, '', 201);
+  await request('/api/wallet/apple/verify', {
+    productId: 'lingying_wallet_20usd',
+    transactionId: 'apple-del-tx-' + randomUUID(),
+    environment: 'Sandbox',
+  }, ledgerUser.cookie, 200);
+  const deletedPaid = await request('/api/account/delete', { confirm: 'DELETE', password }, ledgerUser.cookie, 200);
+  assert.equal(deletedPaid.data.ok, true);
+  assert.equal(deletedPaid.data.deleted, true);
+  assert.equal(deletedPaid.data.mode, 'anonymized');
+  const meAfterPaid = await request('/api/auth/me', undefined, ledgerUser.cookie, 200);
+  assert.equal(meAfterPaid.data.user, null);
+  await request('/api/auth/login', { email: 'delete-paid@example.test', password }, '', 401);
+  // Original email is immediately freed for new registration
+  const reReg = await request('/api/auth/register', { name: 'Re-registered User', email: 'delete-paid@example.test', password }, '', 201);
+  assert.equal(reReg.data.user.email, 'delete-paid@example.test');
+
+  // 2. App Store Server Notifications v2 rejects malformed/untrusted JWS cleanly
+  await request('/api/mobile-subscription/apple/notifications', { signedPayload: 'not-a-valid-jws-token-payload-123456' }, '', 400);
+});

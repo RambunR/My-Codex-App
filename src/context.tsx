@@ -1,8 +1,9 @@
 import type {CheckoutChoice} from '../shared/wechat-pay';
-import { createContext,useContext,useEffect,useState,type ReactNode } from 'react';
+import { createContext,useContext,useEffect,useRef,useState,type ReactNode } from 'react';
 import { Check, AlertCircle, X, ShieldCheck } from 'lucide-react';
 import { api,post } from './api';
-import { closeExternalBrowser, getNativeToken, isIOSApp, isNativeApp, openExternalUrl, setNativeToken } from './native';
+import { closeExternalBrowser, getAppleBilling, getNativeToken, isIOSApp, isNativeApp, openExternalUrl, setNativeToken } from './native';
+import { MOBILE_SUBSCRIPTION_PRODUCT_ID } from '../shared/mobile-subscription';
 import type { User } from '../shared/config';
 import type {CreatorPassConsent} from '../shared/creator-pass-consent';
 import { useI18n } from './i18n';
@@ -17,13 +18,44 @@ export function AppProvider({children}:{children:ReactNode}){
   const {t,locale}=useI18n();const[user,setUser]=useState<User|null>(null);const[ready,setReady]=useState(false);
   const[config,setConfig]=useState<AppConfig>({brand:'LingYing',paymentsMode:'disabled',usdToHkd:7.8,demo:false,limits:{}});
   const[toasts,setToasts]=useState<Toast[]>([]);const[payment,setPayment]=useState<Checkout|null>(null);const[busy,setBusy]=useState(false);
+  const lastAppleSyncRef=useRef(0);
+  const syncAppleEntitlement=async(currentUser:User|null,force=false)=>{
+    if(!isIOSApp()||!currentUser||!getNativeToken())return;
+    const now=Date.now();
+    if(!force&&now-lastAppleSyncRef.current<120_000)return;
+    lastAppleSyncRef.current=now;
+    const apple=getAppleBilling();
+    if(!apple?.queryActiveSubscriptions)return;
+    try{
+      const res=await apple.queryActiveSubscriptions();
+      const match=(res.purchases||[]).find(p=>p.productId===MOBILE_SUBSCRIPTION_PRODUCT_ID&&p.originalTransactionId&&p.signedTransactionInfo);
+      if(!match)return;
+      const sub=currentUser.mobile_subscription;
+      const serverEndMs=sub?.current_period_end?Date.parse(sub.current_period_end):0;
+      const needsSync=!sub?.active||(typeof match.expiryTimeMillis==='number'&&match.expiryTimeMillis>serverEndMs+60_000)||(typeof match.autoRenewing==='boolean'&&match.autoRenewing!==!!sub.auto_renew);
+      if(!needsSync)return;
+      const verified=await post<{ok:boolean;user?:User}>('/api/mobile-subscription/apple/verify',{
+        productId:match.productId,
+        transactionId:match.transactionId,
+        originalTransactionId:match.originalTransactionId,
+        signedTransactionInfo:match.signedTransactionInfo,
+        expiryTimeMillis:match.expiryTimeMillis,
+        autoRenewing:match.autoRenewing??true,
+        environment:match.environment,
+      });
+      if(verified.user)setUser(verified.user);
+    }catch{
+      // Silent background sync; explicit Restore Purchase remains available in Shop/MobilePass.
+    }
+  };
   const refreshUser=async()=>{
     if(isNativeApp()&&!getNativeToken()){setUser(null);return;}
     const d=await api('/api/auth/me');setUser(d.user);
+    void syncAppleEntitlement(d.user,false);
   };
   useEffect(()=>{
     const native=isNativeApp();
-    const authTask=native&&!getNativeToken()?Promise.resolve().then(()=>setUser(null)):api('/api/auth/me').then(d=>setUser(d.user));
+    const authTask=native&&!getNativeToken()?Promise.resolve().then(()=>setUser(null)):api('/api/auth/me').then(d=>{setUser(d.user);void syncAppleEntitlement(d.user,true);});
     Promise.all([authTask,api<AppConfig>('/api/config').then(setConfig)]).catch(()=>{}).finally(()=>setReady(true));
   },[]);
   useEffect(()=>{

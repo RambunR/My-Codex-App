@@ -3,9 +3,9 @@ import type {CheckoutMethod as Method,WechatFundingQuote} from '../../shared/wec
 import {CheckoutMethod} from '../components/CheckoutMethod';
 import { useEffect,useRef,useState,type FormEvent } from 'react';
 import { Link,useLocation,useNavigate,useSearchParams } from 'react-router-dom';
-import { ArrowUpRight,ArrowRight,Eye,EyeOff,Mail,LockKeyhole,Sparkles,Wallet,Plus,ArrowDownLeft,ArrowUpRight as ArrowOut,Check,ShieldCheck,Clapperboard,Globe2,LogOut,Download,UserRound,ChevronDown,Film,Gift,ShoppingBag } from 'lucide-react';
+import { ArrowUpRight,ArrowRight,Eye,EyeOff,Mail,LockKeyhole,Sparkles,Wallet,Plus,ArrowDownLeft,ArrowUpRight as ArrowOut,Check,ShieldCheck,Clapperboard,Globe2,LogOut,Download,UserRound,ChevronDown,Film,Gift,ShoppingBag,Trash2,Settings } from 'lucide-react';
 import { api,apiUrl,post,useApi,ApiError } from '../api';
-import { isIOSApp, isNativeApp, openExternalUrl } from '../native';
+import { clearNativeToken, getAppleBilling, isIOSApp, isNativeApp, openExternalUrl } from '../native';
 import { MobileWalletPackages } from '../components/GooglePlayWalletPackages';
 import { useApp } from '../context';
 import { useI18n,type Key } from '../i18n';
@@ -240,6 +240,44 @@ function AccountContent(){
   useEffect(()=>{setLanguage(locale);},[locale]);
   const googleEnabled=!!config.auth?.google;const appleEnabled=!!config.auth?.apple;const wechatEnabled=!!config.auth?.wechat;const identities=useApi<AccountIdentities>(googleEnabled||appleEnabled||wechatEnabled?'/api/account/identities':undefined);
   const[linkOpen,setLinkOpen]=useState(false);const[linkProvider,setLinkProvider]=useState<'google'|'apple'|'wechat'>('google');const[linkPassword,setLinkPassword]=useState('');const[linkBusy,setLinkBusy]=useState(false);const[linkError,setLinkError]=useState('');
+  const[deleteOpen,setDeleteOpen]=useState(false);const[deletePassword,setDeletePassword]=useState('');const[deleteEmailConfirm,setDeleteEmailConfirm]=useState('');const[deleteText,setDeleteText]=useState('');const[deleteBusy,setDeleteBusy]=useState(false);const[deleteError,setDeleteError]=useState('');
+  const iosApp=isIOSApp();
+  const isZhTW=locale==='zh-TW';const isZhCN=locale==='zh-CN';const isJa=locale==='ja';const isKo=locale==='ko';
+  const delCopy={
+    btn:isZhTW?'刪除帳號':isZhCN?'删除账号':isJa?'アカウントを削除':isKo?'계정 삭제':'Delete Account',
+    title:isZhTW?'永久刪除帳號':isZhCN?'永久删除账号':isJa?'アカウントを完全に削除':isKo?'계정 영구 삭제':'Delete Account Permanently',
+    body:isZhTW?'此操作無法復原。您的個人資料、登入連線、我的片單與觀看紀錄將被永久清除。':isZhCN?'此操作无法撤回。您的个人资料、登录会话、我的片单与观看记录将被永久清除。':isJa?'この操作は取り消せません。プロフィール、ログイン情報、マイリスト、視聴履歴が完全に削除されます。':isKo?'이 작업은 되돌릴 수 없습니다. 프로필, 로그인 세션, 내 목록 및 시청 기록이 영구적으로 삭제됩니다.':'This action cannot be undone. Your profile, active sessions, saved list, and watch history will be permanently removed.',
+    subWarn:isZhTW?'您目前有生效中的 Apple 手機月費通行證。刪除帳號不會自動取消 Apple 訂閱，請先透過 Apple 帳號設定取消續訂。':isZhCN?'您当前有生效中的 Apple 手机月费通行证。删除账号不会自动取消 Apple 订阅，请先通过 Apple 账户设置取消续订。':isJa?'現在有効な Apple サブスクリプションがあります。アカウントを削除しても自動更新は停止されないため、先に Apple Account 設定から解約してください。':isKo?'현재 활성화된 Apple 구독이 있습니다. 계정을 삭제해도 Apple 자동 결제가 취소되지 않으므로 먼저 Apple 구독 설정에서 해지해 주세요.':'You have an active Apple Mobile Pass subscription. Deleting your account does not cancel Apple billing—please cancel your subscription in Apple Account Settings first.',
+    manageSub:isZhTW?'前往管理 / 取消 Apple 訂閱':isZhCN?'前往管理 / 取消 Apple 订阅':isJa?'Apple サブスクリプションを管理・解約':isKo?'Apple 구독 관리 / 해지':'Manage / Cancel Apple Subscription',
+    typeHint:isZhTW?'請輸入 DELETE 以確認刪除':isZhCN?'请输入 DELETE 以确认删除':isJa?'確認のため DELETE と入力してください':isKo?'확인을 위해 DELETE 를 입력하세요':'Type DELETE to confirm',
+    emailHint:isZhTW?'請輸入您的帳號電郵以確認':isZhCN?'请输入您的账号邮箱以确认':isJa?'確認のためメールアドレスを入力':isKo?'확인을 위해 계정 이메일 입력':'Enter your account email to confirm',
+    pwdHint:isZhTW?'輸入目前密碼':isZhCN?'输入当前密码':isJa?'現在のパスワードを入力':isKo?'현재 비밀번호 입력':'Current password',
+    confirmBtn:isZhTW?'確認永久刪除帳號':isZhCN?'确认永久删除账号':isJa?'アカウントを完全に削除する':isKo?'계정 영구 삭제 확인':'Permanently Delete Account',
+    doneToast:isZhTW?'您的帳號已永久刪除。':isZhCN?'您的账号已永久删除。':isJa?'アカウントを削除しました。':isKo?'계정이 영구적으로 삭제되었습니다.':'Your account has been permanently deleted.',
+  };
+  const closeDelete=()=>{if(!deleteBusy){setDeleteOpen(false);setDeletePassword('');setDeleteEmailConfirm('');setDeleteText('');setDeleteError('');}};
+  const submitDeleteAccount=async(e:FormEvent)=>{
+    e.preventDefault();
+    if(deleteBusy)return;
+    if(deleteText.trim().toUpperCase()!=='DELETE'){setDeleteError(delCopy.typeHint);return;}
+    setDeleteBusy(true);setDeleteError('');
+    try{
+      const hasPwd=identities.data?.password!==false;
+      await post('/api/account/delete',{
+        confirm:'DELETE',
+        ...(hasPwd?{password:deletePassword}:{email:deleteEmailConfirm}),
+      });
+      clearNativeToken();
+      setUser(null);
+      setDeleteOpen(false);
+      toast(delCopy.doneToast);
+      navigate(isNativeApp()?'/auth':'/',{replace:true});
+    }catch(caught){
+      setDeleteError((caught as Error).message);
+    }finally{
+      setDeleteBusy(false);
+    }
+  };
   useEffect(()=>{const error=params.get('error');if(error||params.get('google')==='linked'||params.get('apple')==='linked'||params.get('wechat')==='linked'){toast(error?t(googleErrorKeys[error]||'googleFailed'):t(params.get('wechat')==='linked'?'wechatConnected':params.get('apple')==='linked'?'appleLinkedSuccess':'googleLinkedSuccess'),!!error);const clean=new URLSearchParams(params);clean.delete('error');clean.delete('google');clean.delete('apple');clean.delete('wechat');setParams(clean,{replace:true});}},[params.get('error'),params.get('google'),params.get('apple'),params.get('wechat')]);
   const save=async(e:FormEvent)=>{e.preventDefault();setBusy(true);try{const d=await api('/api/account',{method:'PATCH',body:JSON.stringify({name,language})});setUser(d.user);setLocale(language);toast(t('savedSuccess'));}catch(e){toast((e as Error).message,true);}finally{setBusy(false);}};
   const logout=async()=>{if(loggingOut)return;setLoggingOut(true);try{await post('/api/auth/logout');setUser(null);navigate('/');}catch(e){toast((e as Error).message,true);}finally{setLoggingOut(false);}};
@@ -250,8 +288,30 @@ function AccountContent(){
     <section className="panel"><div className="profile-intro"><Avatar name={user!.name}/><div><div className="account-profile-heading"><h2>{user!.name}</h2>{user!.role==='admin'&&<span className="account-admin-role"><ShieldCheck size={13} aria-hidden="true"/>{t('adminAccountRole' as Key)}</span>}</div><p>{user!.email}</p></div></div><form onSubmit={save}><label className="field">{t('name')}<input value={name} onChange={e=>setName(e.target.value)} minLength={2} maxLength={60} required/></label><label className="field">{t('language')}<select value={language} onChange={e=>setLanguage(e.target.value as any)}>{LANGUAGES.map(l=><option key={l.code} value={l.code}>{l.name}</option>)}</select></label><Button className="button primary" busy={busy} type="submit">{t('saveProfile')}</Button></form></section>
     <EmailVerificationPanel/>
     {(googleEnabled||appleEnabled||wechatEnabled)&&<section className="panel sign-in-methods"><h2>{t('signInMethods')}</h2>{identities.loading?<Loading/>:identities.error?<ErrorState error={identities.error} retry={identities.refresh}/>:<>{googleEnabled&&<div className="account-provider-method">{identities.data?.google.linked?<div className="google-linked"><div className="google-linked-heading"><GoogleMark/><strong>{t('googleConnected')}</strong><Check size={17}/></div>{identities.data.google.email&&<p className="google-linked-email">{identities.data.google.email}</p>}<p className="muted">{t('googleLinkedNotice')}</p></div>:<><p className="muted">{t('googleLinkBody')}</p>{identities.data?.password&&<button className="button google-button" type="button" onClick={()=>{setLinkProvider('google');setLinkPassword('');setLinkError('');setLinkOpen(true);}}><GoogleMark/>{t('connectGoogle')}</button>}</>}</div>}{appleEnabled&&<div className="account-provider-method">{identities.data?.apple?.linked?<div className="google-linked"><div className="google-linked-heading"><strong>{t('appleConnected')}</strong><Check size={17}/></div>{identities.data.apple.email&&<p className="google-linked-email">{identities.data.apple.email}</p>}<p className="muted">{t('appleLinkedNotice')}</p></div>:<><p className="muted">{t('appleLinkBody')}</p>{identities.data?.password&&<button className="button apple-button" type="button" onClick={()=>{setLinkProvider('apple');setLinkPassword('');setLinkError('');setLinkOpen(true);}}>{t('connectApple')}</button>}</>}</div>}{wechatEnabled&&<div className="account-provider-method">{identities.data?.wechat?.linked?<div className="google-linked"><div className="google-linked-heading"><WechatMark/><strong>{t('wechatConnected')}</strong><Check size={17}/></div></div>:<><p className="muted">{t('wechatLinkBody')}</p>{!user?.email_verified&&<p className="field-hint">{t('wechatLinkVerifyEmail')} <Link to="/auth?mode=resend">{t('resendVerification')}</Link></p>}{identities.data?.password&&user?.email_verified&&<button className="button wechat-button" type="button" onClick={()=>{setLinkProvider('wechat');setLinkPassword('');setLinkError('');setLinkOpen(true);}}><WechatMark/>{t('connectWechat')}</button>}</>}</div>}</>}</section>}
-  </div><div><section className="panel account-links"><Link to="/shop"><img className="nav-custom-icon nav-custom-icon-md" src="/images/nav-shop.png" alt="" width={26} height={26}/><span>{locale==='zh-TW'?'商店（通行證與儲值）':locale==='zh-CN'?'商店（通行证与充值）':'Shop Corner'}<small>{usd(user!.wallet_micros)} · {user!.mobile_subscription?.active?(locale==='zh-TW'?'會員生效中':locale==='zh-CN'?'会员生效中':'Pass Active'):'HK$88/mo'}</small></span><ArrowUpRight size={18}/></Link><Link to="/mobile-pass"><img className="nav-custom-icon nav-custom-icon-md" src="/images/mobile-pass-icon.png?v=2" alt="" width={26} height={26}/><span>{locale==='zh-TW'?'手機月費通行證':locale==='zh-CN'?'手机月费通行证':'Mobile Pass'}<small>{user!.mobile_subscription?.active?(locale==='zh-TW'?'生效中':locale==='zh-CN'?'生效中':'Active'):'HK$88 / mo'}</small></span><ArrowUpRight size={18}/></Link><Link to="/wallet"><img className="nav-custom-icon nav-custom-icon-md" src="/images/nav-wallet.png" alt="" width={26} height={26}/><span>{t('wallet')} · {locale==='zh-TW'?'儲值加值':locale==='zh-CN'?'钱包充值':'Add Funding'}<small>{usd(user!.wallet_micros)}</small></span><ArrowUpRight size={18}/></Link><Link to="/studio"><img className="nav-custom-icon nav-custom-icon-md" src="/images/creator-pass-icon.png?v=2" alt="" width={26} height={26}/><span>{t('studio')}</span><ArrowUpRight size={18}/></Link>{!isNativeApp()&&<button onClick={install}><Download size={20}/><span>{t('installApp')}</span><ArrowUpRight size={18}/></button>}{user!.role==='admin'&&<Link to="/admin"><ShieldCheck size={20}/><span>{t('admin')}</span><ArrowUpRight size={18}/></Link>}<button className="danger-text" onClick={logout}><LogOut size={20}/><span>{t('signOut')}</span></button>{isNativeApp()&&<div className="native-legal-links"><Link to="/help">{t('help')}</Link><Link to="/terms">{t('terms')}</Link><Link to="/privacy">{t('privacy')}</Link></div>}</section><div className="account-note"><Sparkles size={22}/><h3>{t('aiWelcome')}</h3><p>{t('aiWelcomeBody')}</p></div></div></div>
+  </div><div><section className="panel account-links"><Link to="/shop"><img className="nav-custom-icon nav-custom-icon-md" src="/images/nav-shop.png" alt="" width={26} height={26}/><span>{locale==='zh-TW'?'商店（通行證與儲值）':locale==='zh-CN'?'商店（通行证与充值）':'Shop Corner'}<small>{usd(user!.wallet_micros)} · {user!.mobile_subscription?.active?(locale==='zh-TW'?'會員生效中':locale==='zh-CN'?'会员生效中':'Pass Active'):'HK$88/mo'}</small></span><ArrowUpRight size={18}/></Link><Link to="/mobile-pass"><img className="nav-custom-icon nav-custom-icon-md" src="/images/mobile-pass-icon.png?v=2" alt="" width={26} height={26}/><span>{locale==='zh-TW'?'手機月費通行證':locale==='zh-CN'?'手机月费通行证':'Mobile Pass'}<small>{user!.mobile_subscription?.active?(locale==='zh-TW'?'生效中':locale==='zh-CN'?'生效中':'Active'):'HK$88 / mo'}</small></span><ArrowUpRight size={18}/></Link><Link to="/wallet"><img className="nav-custom-icon nav-custom-icon-md" src="/images/nav-wallet.png" alt="" width={26} height={26}/><span>{t('wallet')} · {locale==='zh-TW'?'儲值加值':locale==='zh-CN'?'钱包充值':'Add Funding'}<small>{usd(user!.wallet_micros)}</small></span><ArrowUpRight size={18}/></Link><Link to="/studio"><img className="nav-custom-icon nav-custom-icon-md" src="/images/creator-pass-icon.png?v=2" alt="" width={26} height={26}/><span>{t('studio')}</span><ArrowUpRight size={18}/></Link>{!isNativeApp()&&<button onClick={install}><Download size={20}/><span>{t('installApp')}</span><ArrowUpRight size={18}/></button>}{user!.role==='admin'&&<Link to="/admin"><ShieldCheck size={20}/><span>{t('admin')}</span><ArrowUpRight size={18}/></Link>}<button className="danger-text" onClick={logout}><LogOut size={20}/><span>{t('signOut')}</span></button>{user!.role!=='admin'&&<button type="button" className="danger-text" onClick={()=>{setDeleteError('');setDeletePassword('');setDeleteEmailConfirm('');setDeleteText('');setDeleteOpen(true);}}><Trash2 size={20}/><span>{delCopy.btn}</span></button>}{isNativeApp()&&<div className="native-legal-links"><Link to="/help">{t('help')}</Link><Link to="/terms">{t('terms')}</Link><Link to="/privacy">{t('privacy')}</Link></div>}</section><div className="account-note"><Sparkles size={22}/><h3>{t('aiWelcome')}</h3><p>{t('aiWelcomeBody')}</p></div></div></div>
     <Modal open={linkOpen} onClose={closeLink} title={t(linkProvider==='wechat'?'connectWechat':linkProvider==='apple'?'connectApple':'connectGoogle')}><p className="muted google-link-intro">{t(linkProvider==='wechat'?'wechatLinkBody':linkProvider==='apple'?'appleLinkBody':'googleLinkBody')}</p><form onSubmit={connectProvider}><label className="field">{t(linkProvider==='apple'?'appleLinkPassword':'googleLinkPassword')}<input type="password" autoComplete="current-password" value={linkPassword} onChange={e=>setLinkPassword(e.target.value)} maxLength={128} required autoFocus/></label>{linkError&&<div className="form-error" role="alert">{linkError}</div>}<Button type="submit" className={`button ${linkProvider==='wechat'?'wechat-button':linkProvider==='apple'?'apple-button':'google-button'} wide`} busy={linkBusy}>{linkProvider==='google'&&<GoogleMark/>}{linkProvider==='wechat'&&<WechatMark/>}{t(linkProvider==='wechat'?'connectWechat':linkProvider==='apple'?'appleLinkAction':'googleLinkAction')}</Button><button className="button ghost wide" type="button" disabled={linkBusy} onClick={closeLink}>{t('cancel')}</button></form></Modal>
+    <Modal open={deleteOpen} onClose={closeDelete} title={delCopy.title}>
+      <p className="muted google-link-intro">{delCopy.body}</p>
+      {iosApp&&user?.mobile_subscription?.active&&(
+        <div className="form-error" role="note" style={{marginBottom:14}}>
+          <p style={{margin:'0 0 8px'}}>{delCopy.subWarn}</p>
+          <button type="button" className="button secondary small" onClick={()=>{void getAppleBilling()?.manageSubscriptions?.();}}>
+            <Settings size={14}/>{delCopy.manageSub}
+          </button>
+        </div>
+      )}
+      <form onSubmit={submitDeleteAccount}>
+        {identities.data?.password===false?(
+          <label className="field">{delCopy.emailHint}<input type="email" autoComplete="email" value={deleteEmailConfirm} onChange={e=>setDeleteEmailConfirm(e.target.value)} placeholder={user?.email} maxLength={254} required autoFocus/></label>
+        ):(
+          <label className="field">{delCopy.pwdHint}<input type="password" autoComplete="current-password" value={deletePassword} onChange={e=>setDeletePassword(e.target.value)} maxLength={128} required autoFocus/></label>
+        )}
+        <label className="field">{delCopy.typeHint}<input type="text" autoComplete="off" autoCapitalize="characters" value={deleteText} onChange={e=>setDeleteText(e.target.value)} placeholder="DELETE" maxLength={16} required/></label>
+        {deleteError&&<div className="form-error" role="alert">{deleteError}</div>}
+        <Button type="submit" className="button primary wide" busy={deleteBusy} disabled={deleteText.trim().toUpperCase()!=='DELETE'}>{delCopy.confirmBtn}</Button>
+        <button className="button ghost wide" type="button" disabled={deleteBusy} onClick={closeDelete}>{t('cancel')}</button>
+      </form>
+    </Modal>
   </div>;
 }
 export function InfoPage({type}:{type:'help'|'terms'|'privacy'}){

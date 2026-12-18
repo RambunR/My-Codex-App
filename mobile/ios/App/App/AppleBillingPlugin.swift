@@ -1,4 +1,5 @@
 import Foundation
+import UIKit
 import Capacitor
 import StoreKit
 
@@ -10,6 +11,7 @@ public class AppleBillingPlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "purchaseSubscription", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "restorePurchases", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "queryActiveSubscriptions", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "manageSubscriptions", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "queryInAppProducts", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "purchaseInAppProduct", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "finishTransaction", returnType: CAPPluginReturnPromise),
@@ -195,6 +197,30 @@ public class AppleBillingPlugin: CAPPlugin, CAPBridgedPlugin {
         Task {
             let purchases = await Self.collectActiveSubscriptions()
             call.resolve(["purchases": purchases])
+        }
+    }
+
+    @objc func manageSubscriptions(_ call: CAPPluginCall) {
+        Task { @MainActor in
+            let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+            let activeScene = scenes.first(where: { $0.activationState == .foregroundActive }) ?? scenes.first
+            if let windowScene = activeScene {
+                do {
+                    try await AppStore.showManageSubscriptions(in: windowScene)
+                    let purchases = await Self.collectActiveSubscriptions()
+                    call.resolve(["ok": true, "purchases": purchases])
+                    return
+                } catch {
+                    // Fall through to Apple's official subscriptions URL below.
+                }
+            }
+            if let url = URL(string: "https://apps.apple.com/account/subscriptions") {
+                await UIApplication.shared.open(url)
+                let purchases = await Self.collectActiveSubscriptions()
+                call.resolve(["ok": true, "fallbackUrl": true, "purchases": purchases])
+                return
+            }
+            call.reject("Could not open Apple subscription management.")
         }
     }
 

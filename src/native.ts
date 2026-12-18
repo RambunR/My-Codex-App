@@ -42,6 +42,7 @@ export interface AppleBillingBridge {
   purchaseSubscription?: (opts: { productId: string }) => Promise<AppleBillingPurchase>;
   restorePurchases?: () => Promise<{ purchases: AppleBillingPurchase[] }>;
   queryActiveSubscriptions?: () => Promise<{ purchases: AppleBillingPurchase[] }>;
+  manageSubscriptions?: () => Promise<{ ok: boolean; fallbackUrl?: boolean; purchases?: AppleBillingPurchase[] }>;
   queryInAppProducts?: (opts: { productIds: string[] }) => Promise<{ products: PlayBillingProductInfo[] }>;
   purchaseInAppProduct?: (opts: { productId: string }) => Promise<AppleBillingPurchase>;
   finishTransaction?: (opts: { transactionId: string }) => Promise<{ ok: boolean; transactionId?: string }>;

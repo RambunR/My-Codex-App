@@ -54,26 +54,17 @@ function toPemCert(base64Der: string): string {
   return `-----BEGIN CERTIFICATE-----\n${lines.join('\n')}\n-----END CERTIFICATE-----`;
 }
 
-async function verifyAppleSignedTransaction(
+async function verifyAppleJwsPayload(
   jws: string,
   requireAppleRoot: boolean,
-  expectedProductId: string = MOBILE_SUBSCRIPTION_PRODUCT_ID,
-): Promise<{
-  transactionId: string;
-  originalTransactionId: string;
-  productId: string;
-  bundleId: string;
-  expiresDate?: number;
-  revocationDate?: number;
-  environment: string;
-}> {
+): Promise<Record<string, unknown>> {
   let header: ReturnType<typeof decodeProtectedHeader>;
   try {
     header = decodeProtectedHeader(jws);
   } catch {
-    throw new AppError(400, 'INVALID_APPLE_TRANSACTION', 'Invalid Apple signed transaction header.');
+    throw new AppError(400, 'INVALID_APPLE_TRANSACTION', 'Invalid Apple signed payload header.');
   }
-  assert(header.alg === 'ES256', 400, 'INVALID_APPLE_TRANSACTION', 'Unsupported Apple transaction signing algorithm.');
+  assert(header.alg === 'ES256', 400, 'INVALID_APPLE_TRANSACTION', 'Unsupported Apple signing algorithm.');
   const x5c = header.x5c;
   assert(
     Array.isArray(x5c) && x5c.length >= 2 && x5c.length <= 5 && x5c.every(c => typeof c === 'string' && c.length > 0 && c.length < 8192),
@@ -115,15 +106,31 @@ async function verifyAppleSignedTransaction(
     const verified = await compactVerify(jws, leafKey, { algorithms: ['ES256'] });
     payloadBytes = verified.payload;
   } catch {
-    throw new AppError(400, 'INVALID_APPLE_TRANSACTION', 'Apple transaction signature verification failed.');
+    throw new AppError(400, 'INVALID_APPLE_TRANSACTION', 'Apple signature verification failed.');
   }
 
-  let payload: Record<string, unknown>;
   try {
-    payload = JSON.parse(Buffer.from(payloadBytes).toString('utf8')) as Record<string, unknown>;
+    return JSON.parse(Buffer.from(payloadBytes).toString('utf8')) as Record<string, unknown>;
   } catch {
-    throw new AppError(400, 'INVALID_APPLE_TRANSACTION', 'Apple transaction payload is invalid JSON.');
+    throw new AppError(400, 'INVALID_APPLE_TRANSACTION', 'Apple signed payload is invalid JSON.');
   }
+}
+
+async function verifyAppleSignedTransaction(
+  jws: string,
+  requireAppleRoot: boolean,
+  expectedProductId: string = MOBILE_SUBSCRIPTION_PRODUCT_ID,
+  allowRevoked = false,
+): Promise<{
+  transactionId: string;
+  originalTransactionId: string;
+  productId: string;
+  bundleId: string;
+  expiresDate?: number;
+  revocationDate?: number;
+  environment: string;
+}> {
+  const payload = await verifyAppleJwsPayload(jws, requireAppleRoot);
 
   const transactionId = typeof payload.transactionId === 'string' || typeof payload.transactionId === 'number' ? String(payload.transactionId) : '';
   const originalTransactionId = typeof payload.originalTransactionId === 'string' || typeof payload.originalTransactionId === 'number' ? String(payload.originalTransactionId) : '';
@@ -136,7 +143,9 @@ async function verifyAppleSignedTransaction(
   assert(transactionId && originalTransactionId, 400, 'INVALID_APPLE_TRANSACTION', 'Apple transaction identifiers are missing.');
   assert(bundleId === MOBILE_APP_BUNDLE_ID, 400, 'INVALID_BUNDLE', 'Transaction does not match this app.');
   assert(productId === expectedProductId, 400, 'INVALID_PRODUCT', 'Unsupported App Store product.');
-  assert(!revocationDate, 403, 'SUBSCRIPTION_REVOKED', 'This App Store purchase was refunded or revoked.');
+  if (!allowRevoked) {
+    assert(!revocationDate, 403, 'SUBSCRIPTION_REVOKED', 'This App Store purchase was refunded or revoked.');
+  }
   if (requireAppleRoot) {
     assert(environment === 'Production' || environment === 'Sandbox', 400, 'INVALID_APPLE_TRANSACTION', 'Unsupported App Store environment.');
   }
@@ -630,6 +639,102 @@ export function registerMobileSubscription(
     });
   });
 
+  // App Store Server Notifications v2 webhook (Production & Sandbox) to sync renewals, cancellations & refunds.
+  app.post('/api/mobile-subscription/apple/notifications', rateLimit('apple-assn', 120, 60_000), async (req, res) => {
+    const body = z
+      .object({
+        signedPayload: z.string().trim().min(20).max(65_536),
+      })
+      .parse(req.body);
+    const outer = await verifyAppleJwsPayload(body.signedPayload, config.production);
+    const notificationType = typeof outer.notificationType === 'string' ? outer.notificationType : '';
+    const subtype = typeof outer.subtype === 'string' ? outer.subtype : '';
+    if (notificationType === 'TEST') {
+      res.json({ ok: true, notificationType: 'TEST' });
+      return;
+    }
+
+    const data = (outer.data && typeof outer.data === 'object' ? outer.data : {}) as Record<string, unknown>;
+    const outerBundleId = typeof data.bundleId === 'string' ? data.bundleId : '';
+    if (outerBundleId && outerBundleId !== MOBILE_APP_BUNDLE_ID) {
+      res.json({ ok: true, ignored: true });
+      return;
+    }
+
+    const signedTx = typeof data.signedTransactionInfo === 'string' ? data.signedTransactionInfo : '';
+    if (!signedTx) {
+      res.json({ ok: true, ignored: true, notificationType });
+      return;
+    }
+
+    let tx: Awaited<ReturnType<typeof verifyAppleSignedTransaction>>;
+    try {
+      tx = await verifyAppleSignedTransaction(signedTx, config.production, MOBILE_SUBSCRIPTION_PRODUCT_ID, true);
+    } catch (caught) {
+      if (caught instanceof AppError && caught.code === 'INVALID_PRODUCT') {
+        res.json({ ok: true, ignored: true, notificationType });
+        return;
+      }
+      throw caught;
+    }
+
+    let renewalAutoRenew: number | undefined;
+    if (typeof data.signedRenewalInfo === 'string' && data.signedRenewalInfo.length > 20) {
+      const renewal = await verifyAppleJwsPayload(data.signedRenewalInfo, config.production);
+      if (renewal.autoRenewStatus === 0 || renewal.autoRenewStatus === 1) {
+        renewalAutoRenew = renewal.autoRenewStatus;
+      }
+    }
+
+    const existing = one<AppleSubRow>(
+      'SELECT * FROM mobile_subscription_apple WHERE original_transaction_id=?',
+      tx.originalTransactionId,
+    );
+    if (!existing) {
+      res.json({ ok: true, ignored: true, notificationType });
+      return;
+    }
+
+    const nowIso = new Date().toISOString();
+    let nextStatus: AppleSubRow['status'] = existing.status;
+    let nextPeriodEnd = tx.expiresDate ? new Date(tx.expiresDate).toISOString() : existing.current_period_end;
+    let nextAutoRenew = renewalAutoRenew !== undefined ? renewalAutoRenew : existing.auto_renew;
+
+    if (notificationType === 'REFUND' || notificationType === 'REVOKE' || tx.revocationDate) {
+      nextStatus = 'canceled';
+      nextAutoRenew = 0;
+      nextPeriodEnd = nowIso;
+    } else if (notificationType === 'EXPIRED' || notificationType === 'GRACE_PERIOD_EXPIRED') {
+      nextStatus = 'expired';
+      nextAutoRenew = 0;
+    } else if (notificationType === 'DID_CHANGE_RENEWAL_STATUS') {
+      if (subtype === 'AUTO_RENEW_DISABLED') nextAutoRenew = 0;
+      else if (subtype === 'AUTO_RENEW_ENABLED') nextAutoRenew = 1;
+    } else if (
+      notificationType === 'SUBSCRIBED' ||
+      notificationType === 'DID_RENEW' ||
+      notificationType === 'OFFER_REDEEMED' ||
+      notificationType === 'RENEWAL_EXTENDED' ||
+      notificationType === 'RENEWAL_EXTENSION'
+    ) {
+      nextStatus = 'active';
+      if (renewalAutoRenew === undefined) nextAutoRenew = 1;
+    }
+
+    run(
+      `UPDATE mobile_subscription_apple
+       SET status=?, latest_transaction_id=?, environment=?, current_period_end=?, auto_renew=?, updated_at=datetime('now')
+       WHERE original_transaction_id=?`,
+      nextStatus,
+      tx.transactionId,
+      tx.environment,
+      nextPeriodEnd,
+      nextAutoRenew,
+      tx.originalTransactionId,
+    );
+    res.json({ ok: true, notificationType, subtype, status: nextStatus, auto_renew: nextAutoRenew === 1 });
+  });
+
   app.get('/api/wallet/google-play/packages', (_req, res) => {
     res.json({
       fee_percent: MOBILE_WALLET_FEE_PERCENT,
@@ -950,6 +1055,102 @@ export function registerMobileSubscription(
       subscription: mobileSubscriptionState(req.user!.id),
       user: getUser(req.user!.id),
     });
+  });
+
+  // App Store Server Notifications v2 webhook (Production & Sandbox) to sync renewals, cancellations & refunds.
+  app.post('/api/mobile-subscription/apple/notifications', rateLimit('apple-assn', 120, 60_000), async (req, res) => {
+    const body = z
+      .object({
+        signedPayload: z.string().trim().min(20).max(65_536),
+      })
+      .parse(req.body);
+    const outer = await verifyAppleJwsPayload(body.signedPayload, config.production);
+    const notificationType = typeof outer.notificationType === 'string' ? outer.notificationType : '';
+    const subtype = typeof outer.subtype === 'string' ? outer.subtype : '';
+    if (notificationType === 'TEST') {
+      res.json({ ok: true, notificationType: 'TEST' });
+      return;
+    }
+
+    const data = (outer.data && typeof outer.data === 'object' ? outer.data : {}) as Record<string, unknown>;
+    const outerBundleId = typeof data.bundleId === 'string' ? data.bundleId : '';
+    if (outerBundleId && outerBundleId !== MOBILE_APP_BUNDLE_ID) {
+      res.json({ ok: true, ignored: true });
+      return;
+    }
+
+    const signedTx = typeof data.signedTransactionInfo === 'string' ? data.signedTransactionInfo : '';
+    if (!signedTx) {
+      res.json({ ok: true, ignored: true, notificationType });
+      return;
+    }
+
+    let tx: Awaited<ReturnType<typeof verifyAppleSignedTransaction>>;
+    try {
+      tx = await verifyAppleSignedTransaction(signedTx, config.production, MOBILE_SUBSCRIPTION_PRODUCT_ID, true);
+    } catch (caught) {
+      if (caught instanceof AppError && caught.code === 'INVALID_PRODUCT') {
+        res.json({ ok: true, ignored: true, notificationType });
+        return;
+      }
+      throw caught;
+    }
+
+    let renewalAutoRenew: number | undefined;
+    if (typeof data.signedRenewalInfo === 'string' && data.signedRenewalInfo.length > 20) {
+      const renewal = await verifyAppleJwsPayload(data.signedRenewalInfo, config.production);
+      if (renewal.autoRenewStatus === 0 || renewal.autoRenewStatus === 1) {
+        renewalAutoRenew = renewal.autoRenewStatus;
+      }
+    }
+
+    const existing = one<AppleSubRow>(
+      'SELECT * FROM mobile_subscription_apple WHERE original_transaction_id=?',
+      tx.originalTransactionId,
+    );
+    if (!existing) {
+      res.json({ ok: true, ignored: true, notificationType });
+      return;
+    }
+
+    const nowIso = new Date().toISOString();
+    let nextStatus: AppleSubRow['status'] = existing.status;
+    let nextPeriodEnd = tx.expiresDate ? new Date(tx.expiresDate).toISOString() : existing.current_period_end;
+    let nextAutoRenew = renewalAutoRenew !== undefined ? renewalAutoRenew : existing.auto_renew;
+
+    if (notificationType === 'REFUND' || notificationType === 'REVOKE' || tx.revocationDate) {
+      nextStatus = 'canceled';
+      nextAutoRenew = 0;
+      nextPeriodEnd = nowIso;
+    } else if (notificationType === 'EXPIRED' || notificationType === 'GRACE_PERIOD_EXPIRED') {
+      nextStatus = 'expired';
+      nextAutoRenew = 0;
+    } else if (notificationType === 'DID_CHANGE_RENEWAL_STATUS') {
+      if (subtype === 'AUTO_RENEW_DISABLED') nextAutoRenew = 0;
+      else if (subtype === 'AUTO_RENEW_ENABLED') nextAutoRenew = 1;
+    } else if (
+      notificationType === 'SUBSCRIBED' ||
+      notificationType === 'DID_RENEW' ||
+      notificationType === 'OFFER_REDEEMED' ||
+      notificationType === 'RENEWAL_EXTENDED' ||
+      notificationType === 'RENEWAL_EXTENSION'
+    ) {
+      nextStatus = 'active';
+      if (renewalAutoRenew === undefined) nextAutoRenew = 1;
+    }
+
+    run(
+      `UPDATE mobile_subscription_apple
+       SET status=?, latest_transaction_id=?, environment=?, current_period_end=?, auto_renew=?, updated_at=datetime('now')
+       WHERE original_transaction_id=?`,
+      nextStatus,
+      tx.transactionId,
+      tx.environment,
+      nextPeriodEnd,
+      nextAutoRenew,
+      tx.originalTransactionId,
+    );
+    res.json({ ok: true, notificationType, subtype, status: nextStatus, auto_renew: nextAutoRenew === 1 });
   });
 
   app.post('/api/mobile-subscription/checkout', requireAuth, rateLimit('mobile-sub-checkout', 20, 60_000), async (req, res) => {

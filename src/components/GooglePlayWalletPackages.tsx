@@ -54,26 +54,26 @@ export function MobileWalletPackages({
             ? '지갑 충전 패키지 (유료 회차 잠금 해제)'
             : 'Add Funding · Wallet Packages',
     feeBannerTitle: isZhTW
-      ? `手機儲值手續費說明：${MOBILE_WALLET_FEE_PERCENT}%`
+      ? `內購儲值方案說明（含 ${MOBILE_WALLET_FEE_PERCENT}% 行動處理費）`
       : isZhCN
-        ? `手机充值手续费说明：${MOBILE_WALLET_FEE_PERCENT}%`
+        ? `内购充值方案说明（含 ${MOBILE_WALLET_FEE_PERCENT}% 移动处理费）`
         : isJa
-          ? `モバイル決済手数料のご案内（${MOBILE_WALLET_FEE_PERCENT}%）`
+          ? `アプリ内チャージのご案内（処理手数料 ${MOBILE_WALLET_FEE_PERCENT}% 込み）`
           : isKo
-            ? `모바일 결제 수수료 안내 (${MOBILE_WALLET_FEE_PERCENT}%)`
-            : `Phone Funding Commission Fee (${MOBILE_WALLET_FEE_PERCENT}%)`,
+            ? `인앱 충전 패키지 안내 (처리 수수료 ${MOBILE_WALLET_FEE_PERCENT}% 포함)`
+            : `In-App Wallet Packages (${MOBILE_WALLET_FEE_PERCENT}% Processing Fee)`,
     feeBannerBody: isZhTW
-      ? '透過手機 App 儲值僅提供 US$20、US$50、US$99 三種方案，並收取 10% 手機手續費（US$20.00 入帳 US$18.00；US$50.00 入帳 US$45.00；US$99.00 入帳 US$89.10）。'
+      ? '提供三種一次性點數儲值方案，購買前已清楚列示實際入帳的美元點數（含 10% 行動處理費：US$20 方案入帳 US$18.00；US$50 方案入帳 US$45.00；US$99 方案入帳 US$89.10）。'
       : isZhCN
-        ? '通过手机 App 充值仅提供 US$20、US$50、US$99 三种方案，并收取 10% 手机手续费（US$20.00 到账 US$18.00；US$50.00 到账 US$45.00；US$99.00 到账 US$89.10）。'
+        ? '提供三种一次性点数充值方案，购买前已清楚列示实际到账的美元点数（含 10% 移动处理费：US$20 方案到账 US$18.00；US$50 方案到账 US$45.00；US$99 方案到账 US$89.10）。'
         : isJa
-          ? 'モバイルアプリでのチャージは US$20・US$50・US$99 の3プランのみ対応し、10% の手数料がかかります（US$20 → US$18.00、US$50 → US$45.00、US$99 → US$89.10）。'
+          ? '3種類の買い切りチャージプランをご用意しています。購入前に実際に入金される USD クレジット額をご確認いただけます（10% 処理手数料込み：US$20 → US$18.00、US$50 → US$45.00、US$99 → US$89.10）。'
           : isKo
-            ? '모바일 앱 충전은 US$20, US$50, US$99 패키지만 제공되며 10% 수수료가 부과됩니다 (US$20 → US$18.00, US$50 → US$45.00, US$99 → US$89.10).'
-            : 'Mobile funding offers US$20, US$50, and US$99 packages with a 10% commission fee (pay US$20.00 → receive US$18.00; pay US$50.00 → receive US$45.00; pay US$99.00 → receive US$89.10).',
+            ? '3가지 일회성 충전 패키지를 제공하며 결제 전 실제 지급되는 USD 크레딧을 투명하게 안내합니다 (10% 처리 수수료 포함: US$20 → US$18.00, US$50 → US$45.00, US$99 → US$89.10).'
+            : 'Choose from three one-time consumable wallet packs. Each pack includes a 10% mobile processing fee and credits exact USD balance to unlock paid episodes (US$20 pack → US$18.00; US$50 pack → US$45.00; US$99 pack → US$89.10).',
     receiveLabel: isZhTW ? '實際入帳錢包' : isZhCN ? '实际到账钱包' : isJa ? 'ウォレット受取額' : isKo ? '지갑 지급액' : 'Credits to wallet',
     feeLine: (fee: string) =>
-      isZhTW ? `含 10% 手機手續費 (-${fee})` : isZhCN ? `含 10% 手机手续费 (-${fee})` : isJa ? `10% モバイル手数料 (-${fee})` : isKo ? `10% 모바일 수수료 (-${fee})` : `10% phone fee (-${fee})`,
+      isZhTW ? `含 10% 行動處理費 (-${fee})` : isZhCN ? `含 10% 移动处理费 (-${fee})` : isJa ? `10% 処理手数料 (-${fee})` : isKo ? `10% 처리 수수료 (-${fee})` : `10% processing fee (-${fee})`,
     buyBtn: isZhTW ? '立即儲值' : isZhCN ? '立即充值' : isJa ? 'チャージする' : isKo ? '충전하기' : 'Add Funding',
     popularBadge: isZhTW ? '最受歡迎' : isZhCN ? '最受欢迎' : isJa ? '人気' : isKo ? '인기' : 'Popular',
     bestValueBadge: isZhTW ? '超值首選' : isZhCN ? '超值首选' : isJa ? 'お得' : isKo ? '추천' : 'Best Value',
@@ -285,9 +285,9 @@ export function MobileWalletPackages({
             <div key={pkg.productId} className={`shop-package-card ${idx === 1 ? 'is-featured' : ''}`}>
               <div className="shop-package-top">
                 <div>
-                  <span className="shop-package-gross">{grossLabel}</span>
+                  <span className="shop-package-gross">{storePrice || grossLabel}</span>
                   {storePrice && storePrice !== grossLabel && (
-                    <small className="shop-package-store-price">{storePrice}</small>
+                    <small className="shop-package-store-price">{grossLabel} USD tier</small>
                   )}
                 </div>
                 {badge && (
