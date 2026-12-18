@@ -7,19 +7,19 @@
 
 ---
 
-## Current Platform Sync Status (as of `2026-12-18 19:03 +08:00`)
+## Current Platform Sync Status (as of `2026-12-18 19:14 +08:00`)
 
 | Platform | Current Version | Last Updated (`+08:00`) | Status |
 |---|---|---|---|
 | **iOS App (`mobile/ios`)** | `1.2.6` (`CURRENT_PROJECT_VERSION = 13`) | `2026-12-18 19:02:32 +08:00` | **Build `13` (`1.2.6`) archived & uploaded to App Store Connect (`6847164600`) for TestFlight `Internal Team` (includes My List unlocked series, fullscreen auto-fade episode controls, and `LingYing - Watch Drama Freely` 5-locale listing)** |
-| **Android App (`mobile/android`)** | `1.2.7` (`versionCode 13`) | `2026-12-18 18:39:00 +08:00` | **Published `v1.2.7` to Closed Testing (`alpha`) & `internal`; next sync should pull My List unlocked series, fullscreen auto-fade episode controls, and updated `LingYing - Watch Drama Freely` `store-listing.json`** |
-| **Website / API (`lingyingdrama.com`)** | `1.2.7+` web bundle (`e54ce80d-16e4-4e05-b50f-7bd075f53e3d`) | `2026-12-18 18:56:00 +08:00` | **Live in production on Cloudflare Workers (`GET /api/series?unlocked=true`, My List unlocked series, fullscreen auto-fade episode controls)** |
+| **Android App (`mobile/android`)** | `1.2.8` (`versionCode 14`) | `2026-12-18 19:13:29 +08:00` | **Up to date with `main` (`39b518e`) — synced My List unlocked series, fullscreen auto-fade episode controls, and updated 5-locale `LingYing - Watch Drama Freely` Play Store listing; published to Closed Testing (`alpha`) & `internal` (`editId 16249876917913333513`)** |
+| **Website / API (`lingyingdrama.com`)** | `1.2.8` web bundle (`e54ce80d-16e4-4e05-b50f-7bd075f53e3d`) | `2026-12-18 18:56:00 +08:00` | **Live in production on Cloudflare Workers (`GET /api/series?unlocked=true`, My List unlocked series, fullscreen auto-fade episode controls)** |
 
 ---
 
 ## Action Checklist for the Windows / Android Agent
 
-All `2026-12-17` and `2026-12-18` iOS & shared mobile UI updates (`23738c6`, `e9a3bc4`, `faf6356`, `7976ebb`, `18e53e9`, `7ec0cce`) are now merged, synced into `mobile/android/`, tested, built as **`1.2.7` (`versionCode 13`)**, paired with live `ACTIVE` Google Play `$20/$50/$99` wallet funding SKUs (`lingying_wallet_20usd`, `lingying_wallet_50usd`, `lingying_wallet_99usd`), and published to Google Play **Closed Testing (`alpha`)** and **`internal`**.
+All `2026-12-17` and `2026-12-18` iOS & shared mobile UI updates (`23738c6`, `e9a3bc4`, `faf6356`, `7976ebb`, `18e53e9`, `7ec0cce`, `4b302e5`, `39b518e`) are now merged, synced into `mobile/android/`, tested (`33/33` passed), built as **`1.2.8` (`versionCode 14`)**, and published to Google Play **Closed Testing (`alpha`)** and **`internal`** (`editId 16249876917913333513`) along with the updated 5-locale **`LingYing - Watch Drama Freely`** Play Store listing.
 
 1. **Sync New Mobile Pass Icon Assets into Android (`mobile/android/`):**
    - Run `npm run build` and `cd mobile && npx cap sync android` so the new amethyst-and-gold smartphone + video play icon is bundled into `mobile/android/app/src/main/assets/public/images/mobile-pass-icon.png`:

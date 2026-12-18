@@ -7,12 +7,12 @@
 
 ---
 
-## Current Platform Sync Status (as of `2026-12-18 19:03 +08:00`)
+## Current Platform Sync Status (as of `2026-12-18 19:14 +08:00`)
 
 | Platform | Current Version | Build / Deploy Ref | Last Updated (`+08:00`) | Status |
 |---|---|---|---|---|
-| **Website / API (`lingyingdrama.com`)** | `1.2.7+` web bundle | Worker `e54ce80d-16e4-4e05-b50f-7bd075f53e3d` | `2026-12-18 18:56:00 +08:00` | **Live in production** (`GET /api/series?unlocked=true`, My List unlocked series tab/section, fullscreen auto-fade episode controls + tap-to-reveal, custom nav icons, `$20/$50/$99` StoreKit 2 & Play wallet verification, Mobile Pass admin bulk filter) |
-| **Android App (`mobile/android`)** | `1.2.7` (`versionCode 13`) | Play `alpha` + `internal` (`editId 06419715255291021192`) | `2026-12-18 18:39:00 +08:00` | **Published `v1.2.7` to Closed Testing (`alpha`) & `internal`; next sync should pull My List unlocked series, fullscreen auto-fade episode controls, and updated `LingYing - Watch Drama Freely` `store-listing.json`** |
+| **Website / API (`lingyingdrama.com`)** | `1.2.8` web bundle | Worker `e54ce80d-16e4-4e05-b50f-7bd075f53e3d` | `2026-12-18 18:56:00 +08:00` | **Live in production** (`GET /api/series?unlocked=true`, My List unlocked series tab/section, fullscreen auto-fade episode controls + tap-to-reveal, custom nav icons, `$20/$50/$99` StoreKit 2 & Play wallet verification, Mobile Pass admin bulk filter) |
+| **Android App (`mobile/android`)** | `1.2.8` (`versionCode 14`) | Play `alpha` + `internal` (`editId 16249876917913333513`) | `2026-12-18 19:13:29 +08:00` | **Up to date with `main` (`39b518e`) — synced My List unlocked series, fullscreen auto-fade episode controls, and updated 5-locale `LingYing - Watch Drama Freely` Play Store listing; published to Closed Testing (`alpha`) & `internal`** |
 | **iOS App (`mobile/ios`)** | `1.2.6` (`CURRENT_PROJECT_VERSION = 13`) | App Store Connect (`6847164600`) — Build `13` uploaded for TestFlight `Internal Team` | `2026-12-18 19:02:32 +08:00` | **Build `13` (`1.2.6`) archived & uploaded to App Store Connect (auto-distributes to TestFlight `Internal Team` once Apple finishes processing); includes My List unlocked series, fullscreen auto-fade episode controls, and `LingYing - Watch Drama Freely` 5-locale App Information & Store Listing** |
 
 ---
@@ -37,6 +37,14 @@
 ---
 
 ## Chronological Version & Timestamped Update Log
+
+### `v1.2.8` (`versionCode 14`) — `2026-12-18 19:13:29 +08:00` · Android Sync of `4b302e5` / `39b518e` (My List Unlocked Series, Fullscreen Auto-Fade Controls & `LingYing - Watch Drama Freely` Play Store Listing)
+- **Targets:** Android App (`1.2.8`, `versionCode 14`) + Google Play 5-Locale Store Listing (`en-US`, `zh-TW`, `zh-CN`, `ja-JP`, `ko-KR`)
+- **Google Play Edit ID:** `16249876917913333513` (`alpha` Closed Testing & `internal` tracks, `status=completed`, `versionCode 14`)
+- **Summary:**
+  - Pulled `4b302e5` & `39b518e`, verified `33/33` unit tests (including `tests/library-unlocked.test.ts`), built and signed `lingying-1.2.8-signed.aab` & `.apk`.
+  - Synced all 5 localized Play Store listings to **`LingYing - Watch Drama Freely`** (`靈映 - 自由看短劇`, `灵映 - 自由看短剧`, `LingYing - 自由にドラマ視聴`, `LingYing - 자유롭게 드라마 감상`) and published `versionCode 14` to Google Play Closed Testing (`alpha`) & `internal`.
+  - Updated central shared test-link Google Doc to `LingYing - Watch Drama Freely (com.hknovaxrproduction.lingying) | v1.2.8 (versionCode 14) | Updated 2026-12-18`.
 
 ### `2026-12-18 18:56:00 +08:00` — Live Deploy (`e54ce80d-16e4-4e05-b50f-7bd075f53e3d`), My List Unlocked Series, Fullscreen Auto-Fade Episode Controls, App Rename & TestFlight Setup
 - **Targets:** Website / API (`https://lingyingdrama.com`) + Shared Web/Mobile UI (`src/pages/Catalog.tsx`, `src/pages/Watch.tsx`, `src/components/BrandedVideo.tsx`, `src/branded-video.css`, `src/ui.tsx`, `src/i18n.tsx`, `src/series-card-access.css`) + iOS Capacitor Sync (`mobile/ios`) + App Store Connect (`6847164600`) + Store Metadata (`mobile/release/ios-store-listing.json`, `mobile/release/store-listing.json`, `mobile/release/app-content-declarations.md`)

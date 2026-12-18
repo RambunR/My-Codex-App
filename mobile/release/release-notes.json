@@ -1,7 +1,7 @@
 {
-  "en-US": "LingYingDrama v1.2.7:\n• New custom amethyst-and-gold navigation icons and upgraded horizontal Mobile Pass icon across the app\n• Unified US$20 / US$50 / US$99 mobile wallet funding packages via Google Play Billing (10% app fee clearly displayed) plus quick Add Funding shortcut in Shop Corner\n• Fixed stray '0' display on Discover for non-creators and synced latest cross-platform UI polish",
-  "zh-TW": "靈映（LingYingDrama v1.2.7）：\n• 全新客製紫金導覽列圖示與橫向手機月費通行證專屬圖示\n• 同步升級 US$20 / US$50 / US$99 Google Play 錢包儲值方案（清楚標示 10% 手機手續費），並於商店頂部新增「儲值加值」快捷按鈕\n• 修復非創作者在探索頁顯示多餘「0」字樣的問題並同步最新跨平台介面優化",
-  "zh-CN": "灵映（LingYingDrama v1.2.7）：\n• 全新定制紫金导航栏图标与横向手机月费通行证专属图标\n• 同步升级 US$20 / US$50 / US$99 Google Play 钱包充值方案（清晰标注 10% 手机手续费），并在商店顶部新增「钱包充值」快捷按钮\n• 修复非创作者在探索页显示多余「0」字样的问题并同步最新跨平台界面优化",
-  "ja-JP": "LingYingDrama v1.2.7：\n• 新デザインのカスタムナビゲーションアイコンと横型モバイルパスアイコンを導入\n• Google Play 決済の US$20 / US$50 / US$99 ウォレットチャージプランに対応（10% モバイル手数料を明記）＆ショップ上部にチャージボタンを追加\n• ホーム画面の表示不具合を修正し、最新のクロスプラットフォーム改善を反映",
-  "ko-KR": "LingYingDrama v1.2.7:\n• 새로운 맞춤형 아메시스트·골드 내비게이션 아이콘과 가로형 모바일 패스 아이콘 적용\n• Google Play 결제 US$20 / US$50 / US$99 지갑 충전 패키지 지원(10% 모바일 수수료 투명 안내) 및 스토어 상단 빠른 충전 버튼 추가\n• 홈 화면 표시 오류 수정 및 최신 크로스 플랫폼 UI 개선 반영"
+  "en-US": "LingYing v1.2.8:\n• My List now includes an Unlocked Series tab & inline section showing every drama you've unlocked with live episode counts\n• Fullscreen vertical player controls auto-fade cleanly after 2.5s of playback and reappear on tap\n• Synced LingYing - Watch Drama Freely store metadata across all 5 languages",
+  "zh-TW": "靈映（LingYing v1.2.8）：\n• 「我的片單」新增「已解鎖劇集」分頁與區塊，即時顯示您已解鎖的劇集與集數標記\n• 全螢幕豎屏播放器的劇集切換與倍速列於播放 2.5 秒後自動淡出，點擊畫面即可喚出\n• 同步更新 5 種語言的「靈映 - 自由追劇」商店資訊",
+  "zh-CN": "灵映（LingYing v1.2.8）：\n• 「我的片单」新增「已解锁剧集」分页与区块，实时显示您已解锁的剧集与集数标记\n• 全屏竖屏播放器的剧集切换与倍速栏在播放 2.5 秒后自动淡出，轻点画面即可唤出\n• 同步更新 5 种语言的「灵映 - 自由追剧」商店信息",
+  "ja-JP": "LingYing v1.2.8：\n• マイリストに「解放済み作品」タブと一覧を追加し、解放済みエピソード数を表示\n• フルスクリーン再生中のエピソード操作・倍速バーが2.5秒後に自動フェードアウトし、タップで再表示\n• 5言語の「LingYing - 自由にドラマ視聴」ストア情報を更新",
+  "ko-KR": "LingYing v1.2.8:\n• 내 목록에 '잠금 해제한 시리즈' 탭과 목록을 추가해 해제한 회차 수를 한눈에 확인\n• 전체 화면 세로 재생 시 회차 이동·배속 컨트롤이 2.5초 후 자동 페이드아웃되고 탭하면 다시 표시\n• 5개 언어의 'LingYing - 자유롭게 드라마 감상' 스토어 정보 업데이트"
 }
