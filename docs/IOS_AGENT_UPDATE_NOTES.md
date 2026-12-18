@@ -7,12 +7,12 @@
 
 ---
 
-## Current Platform Sync Status (as of `2026-12-17 19:10 +08:00`)
+## Current Platform Sync Status (as of `2026-12-18 18:28 +08:00`)
 
 | Platform | Current Version | Build / Deploy Ref | Last Updated (`+08:00`) | Status |
 |---|---|---|---|---|
-| **Website / API (`lingyingdrama.com`)** | `1.2.6` web bundle | Worker `2dd5e943-eae8-44a7-bf92-868b00c0888a` | `2026-12-17 01:58:00 +08:00` | Live in production (Apple & Google mobile OAuth handoff, Mobile Pass icon, mobile toast centering fix) |
-| **Android App (`mobile/android`)** | `1.2.6` (`versionCode 12`) | Play `internal` + `alpha` (`editId 01859499174916987501`) | `2026-12-17 02:00:00 +08:00` | **Up to date with `main` — synced Mobile Pass icon, Apple OAuth `mobile=1`, 44px touch targets & safe-area rails, toast centering polish** |
+| **Website / API (`lingyingdrama.com`)** | `1.2.7` web bundle | Worker `e258c875-1f00-4a65-ad01-cc30e761d875` | `2026-12-18 18:28:00 +08:00` | Live in production (custom nav icons, horizontal Mobile Pass icon, `$20/$50/$99` StoreKit 2 & Play wallet verification, Mobile Pass admin bulk filter) |
+| **Android App (`mobile/android`)** | `1.2.7` (`versionCode 13`) | Play `alpha` + `internal` (`editId 06419715255291021192`) | `2026-12-18 18:39:00 +08:00` | **Up to date with `main` (`65fc1b8`) — synced custom nav icons, horizontal Mobile Pass icon, `$20/$50/$99` active Play Billing wallet SKUs, `Catalog.tsx` JSX fix, & 30 live-capture Play Store graphics** |
 | **iOS App (`mobile/ios`)** | `1.2.5` (`CURRENT_PROJECT_VERSION = 11`) | Uploaded to App Store Connect (`6847164600`) | `2026-12-17 19:05:00 +08:00` | **Ready for App Review (`v1.2.5` Build `11` uploaded + 50 fresh screenshots + 5-locale Product Page metadata)** |
 
 ---
@@ -37,6 +37,15 @@
 ---
 
 ## Chronological Version & Timestamped Update Log
+
+### `v1.2.7` (`versionCode 13`) — `2026-12-18 18:28:00 +08:00` · Android Sync of `18e53e9` / `7976ebb` / `7ec0cce`, Active `$20/$50/$99` Play Billing SKUs & Closed Testing Publish
+- **Targets:** Android App (`1.2.7`, `versionCode 13`) + Website (`https://lingyingdrama.com`) + Google Play Store Listing (`marketing/store-listing/2026-12-18/`)
+- **Cloudflare Worker Version ID:** `e258c875-1f00-4a65-ad01-cc30e761d875`
+- **Google Play Edit ID:** `06419715255291021192` (`alpha` Closed Testing & `internal` tracks, `status=completed`, `versionCode 13`)
+- **Summary:**
+  - Pulled and synced `7976ebb` (`Catalog.tsx` JSX `Boolean(...)` fix), `18e53e9` (8 custom amethyst-and-gold bottom-nav icons, horizontal Mobile Pass icon, Shop Corner `Add Funding` CTA, unified `$20/$50/$99` mobile funding tiers), and `7ec0cce` (Mobile Pass admin all-free/paid filter & bulk add).
+  - Created and activated Google Play one-time products `lingying_wallet_20usd` (`US$20 → US$18.00`) and `lingying_wallet_99usd` (`US$99 → US$89.10`) via `monetization.onetimeproducts` (`ACTIVE` alongside `lingying_wallet_50usd`).
+  - Recreated & uploaded 30 live-capture 5-locale Google Play Store graphics (`editId 17334600231615276789`), built/signed `lingying-1.2.7-signed.aab` & `.apk`, published `versionCode 13` to Google Play **Closed Testing (`alpha`)** & `internal`, and updated the central shared test-link Google Doc.
 
 ### `2026-12-17 19:05:00 +08:00` — App Store Connect `v1.2.5` (Build `11`) Upload & 50 Fresh Screenshots
 - **Targets:** iOS App (`1.2.5`, Build `11` on App Store Connect `6847164600`) + Shared UI (`src/pages/Catalog.tsx`) + iOS Listing (`mobile/release/ios-store-listing.json`, `marketing/store-listing/ios-2026-12-17/`)

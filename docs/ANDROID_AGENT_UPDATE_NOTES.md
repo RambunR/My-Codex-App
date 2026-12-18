@@ -7,19 +7,19 @@
 
 ---
 
-## Current Platform Sync Status (as of `2026-12-17 19:10 +08:00`)
+## Current Platform Sync Status (as of `2026-12-18 18:25 +08:00`)
 
 | Platform | Current Version | Last Updated (`+08:00`) | Status |
 |---|---|---|---|
-| **iOS App (`mobile/ios`)** | `1.2.5` (`CURRENT_PROJECT_VERSION = 11`) | `2026-12-17 19:05:00 +08:00` | **Uploaded to App Store Connect (`6847164600`) with 50 fresh v1.2.5 screenshots (5 iPhone + 5 iPad × 5 locales) & updated Product Page metadata** |
-| **Android App (`mobile/android`)** | `1.2.6` (`versionCode 12`) | `2026-12-17 01:55:00 +08:00` | **Synced Mobile Pass icon, Apple OAuth `mobile=1`, 44px HIG/M3 polish; published to Google Play Internal & Alpha (optional pull for `Catalog.tsx` iOS `Boolean(...)` fix)** |
-| **Website / API (`lingyingdrama.com`)** | `1.2.6` web bundle (`2dd5e943-eae8-44a7-bf92-868b00c0888a`) | `2026-12-17 01:58:00 +08:00` | **Live in production** |
+| **iOS App (`mobile/ios`)** | `1.2.5` (`CURRENT_PROJECT_VERSION = 11` / `18e53e9`) | `2026-12-18 10:20:00 +08:00` | **App Store Connect (`6847164600`) updated with 50 fresh v1.2.5 screenshots, iPad 13-inch set, Product Page placements & `18e53e9` nav/funding updates** |
+| **Android App (`mobile/android`)** | `1.2.7` (`versionCode 13`) | `2026-12-18 18:25:00 +08:00` | **Up to date with `main` (`65fc1b8`) — synced custom nav icons, horizontal Mobile Pass icon, `$20/$50/$99` Play Billing wallet packages (`ACTIVE`), `Catalog.tsx` JSX fix, recreated 5-locale live Play Store graphics, published to Closed Testing (`alpha`) & `internal`** |
+| **Website / API (`lingyingdrama.com`)** | `1.2.7` web bundle | `2026-12-18 18:25:00 +08:00` | **Deploying latest `main` (`18e53e9` + `7ec0cce` Mobile Pass admin bulk filter) live to Cloudflare Workers** |
 
 ---
 
 ## Action Checklist for the Windows / Android Agent
 
-All `2026-12-17` iOS & shared mobile UI updates (`23738c6`, `e9a3bc4`, `faf6356`) are now merged, synced into `mobile/android/`, tested, built as **`1.2.6` (`versionCode 12`)**, and published to Google Play Internal Testing (and Alpha).
+All `2026-12-17` and `2026-12-18` iOS & shared mobile UI updates (`23738c6`, `e9a3bc4`, `faf6356`, `7976ebb`, `18e53e9`, `7ec0cce`) are now merged, synced into `mobile/android/`, tested, built as **`1.2.7` (`versionCode 13`)**, paired with live `ACTIVE` Google Play `$20/$50/$99` wallet funding SKUs (`lingying_wallet_20usd`, `lingying_wallet_50usd`, `lingying_wallet_99usd`), and published to Google Play **Closed Testing (`alpha`)** and **`internal`**.
 
 1. **Sync New Mobile Pass Icon Assets into Android (`mobile/android/`):**
    - Run `npm run build` and `cd mobile && npx cap sync android` so the new amethyst-and-gold smartphone + video play icon is bundled into `mobile/android/app/src/main/assets/public/images/mobile-pass-icon.png`:

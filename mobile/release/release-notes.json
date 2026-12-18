@@ -1,7 +1,7 @@
 {
-  "en-US": "LingYingDrama v1.2.6:\n• New amethyst-and-gold Mobile Pass icon across Home banner, Shop Corner, and Mobile Pass hero\n• Native Sign in with Apple mobile deep-link handoff (alongside Google Sign-In) for instant in-app sign-in\n• 44px accessible touch targets on genre chips & save buttons, safe-area-aware horizontal rails, reduced-motion support, and centered mobile toast polish",
-  "zh-TW": "靈映（LingYingDrama v1.2.6）：\n• 全新金紫水晶手機月費通行證專屬圖示（首頁橫幅、商店與會員專頁）\n• 支援 Apple 原生登入深層連結自動返回 App（與 Google 登入同步）\n• 全面升級 44px 無障礙觸控面積、安全區域邊距、減少動態偏好支援與手機提示框置中優化",
-  "zh-CN": "灵映（LingYingDrama v1.2.6）：\n• 全新金紫水晶手机月费通行证专属图标（首页横幅、商店与会员专页）\n• 支持 Apple 原生登录深层链接自动返回 App（与 Google 登录同步）\n• 全面升级 44px 无障碍触控面积、安全区域边距、减少动态偏好支持与手机提示框居中优化",
-  "ja-JP": "LingYingDrama v1.2.6：\n• ホームバナー・ショップ・モバイルパス画面に新しいゴールド＆アメジストのモバイルパスアイコンを導入\n• Sign in with Apple のネイティブディープリンク連携に対応（Google ログインと併用）\n• 44px タッチターゲット、セーフエリア余白、視差効果軽減対応、モバイルトースト表示を改善",
-  "ko-KR": "LingYingDrama v1.2.6:\n• 홈 배너, 스토어 및 모바일 패스 화면에 새로운 아메시스트·골드 모바일 패스 아이콘 적용\n• Sign in with Apple 네이티브 딥링크 연동 추가(Google 로그인과 동일하게 자동 복귀)\n• 44px 접근성 터치 영역, 안전 영역 여백, 동작 줄이기 지원 및 모바일 알림 토스트 정렬 개선"
+  "en-US": "LingYingDrama v1.2.7:\n• New custom amethyst-and-gold navigation icons and upgraded horizontal Mobile Pass icon across the app\n• Unified US$20 / US$50 / US$99 mobile wallet funding packages via Google Play Billing (10% app fee clearly displayed) plus quick Add Funding shortcut in Shop Corner\n• Fixed stray '0' display on Discover for non-creators and synced latest cross-platform UI polish",
+  "zh-TW": "靈映（LingYingDrama v1.2.7）：\n• 全新客製紫金導覽列圖示與橫向手機月費通行證專屬圖示\n• 同步升級 US$20 / US$50 / US$99 Google Play 錢包儲值方案（清楚標示 10% 手機手續費），並於商店頂部新增「儲值加值」快捷按鈕\n• 修復非創作者在探索頁顯示多餘「0」字樣的問題並同步最新跨平台介面優化",
+  "zh-CN": "灵映（LingYingDrama v1.2.7）：\n• 全新定制紫金导航栏图标与横向手机月费通行证专属图标\n• 同步升级 US$20 / US$50 / US$99 Google Play 钱包充值方案（清晰标注 10% 手机手续费），并在商店顶部新增「钱包充值」快捷按钮\n• 修复非创作者在探索页显示多余「0」字样的问题并同步最新跨平台界面优化",
+  "ja-JP": "LingYingDrama v1.2.7：\n• 新デザインのカスタムナビゲーションアイコンと横型モバイルパスアイコンを導入\n• Google Play 決済の US$20 / US$50 / US$99 ウォレットチャージプランに対応（10% モバイル手数料を明記）＆ショップ上部にチャージボタンを追加\n• ホーム画面の表示不具合を修正し、最新のクロスプラットフォーム改善を反映",
+  "ko-KR": "LingYingDrama v1.2.7:\n• 새로운 맞춤형 아메시스트·골드 내비게이션 아이콘과 가로형 모바일 패스 아이콘 적용\n• Google Play 결제 US$20 / US$50 / US$99 지갑 충전 패키지 지원(10% 모바일 수수료 투명 안내) 및 스토어 상단 빠른 충전 버튼 추가\n• 홈 화면 표시 오류 수정 및 최신 크로스 플랫폼 UI 개선 반영"
 }
