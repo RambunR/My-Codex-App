@@ -34,12 +34,37 @@ export function MobileSubscriptionAdmin() {
   const { toast } = useApp();
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState<'all' | 'included' | 'excluded'>('all');
+  const [accessFilter, setAccessFilter] = useState<'all' | 'paid-or-partial' | 'all-free'>('all');
   const [busyId, setBusyId] = useState('');
+  const [bulkBusy, setBulkBusy] = useState(false);
   const [grantEmail, setGrantEmail] = useState('');
   const { data, loading, error, refresh } = useApi<AdminMobileSubPayload>('/api/admin/mobile-subscription');
 
   const isZhTW = locale === 'zh-TW';
   const isZhCN = locale === 'zh-CN';
+
+  const isAllFreeSeries = (item: Series): boolean => {
+    if (item.access_type === 'all-free') return true;
+    if (item.access_type === 'all-paid' || item.access_type === 'free-then-paid') return false;
+    const freeCount = item.free_episode_count ?? item.free_episodes ?? 0;
+    return item.episode_count > 0 && freeCount >= item.episode_count;
+  };
+
+  const pricingStats = useMemo(() => {
+    const list = data?.series || [];
+    let allFree = 0;
+    let paidOrPartial = 0;
+    let unincludedPaidOrPartial = 0;
+    for (const item of list) {
+      if (isAllFreeSeries(item)) {
+        allFree++;
+      } else {
+        paidOrPartial++;
+        if (!item.mobile_subscription_free) unincludedPaidOrPartial++;
+      }
+    }
+    return { allFree, paidOrPartial, unincludedPaidOrPartial };
+  }, [data?.series]);
 
   const visibleSeries = useMemo(() => {
     if (!data?.series) return [];
@@ -47,10 +72,45 @@ export function MobileSubscriptionAdmin() {
     return data.series.filter(item => {
       if (filter === 'included' && !item.mobile_subscription_free) return false;
       if (filter === 'excluded' && item.mobile_subscription_free) return false;
+      const allFree = isAllFreeSeries(item);
+      if (accessFilter === 'all-free' && !allFree) return false;
+      if (accessFilter === 'paid-or-partial' && allFree) return false;
       if (q && !`${item.title} ${item.creator_name} ${item.id}`.toLowerCase().includes(q)) return false;
       return true;
     });
-  }, [data?.series, filter, query]);
+  }, [data?.series, filter, accessFilter, query]);
+
+  const addAllPaidOrPartial = async () => {
+    if (!data?.series || bulkBusy) return;
+    const paidIds = data.series.filter(item => !isAllFreeSeries(item)).map(item => item.id);
+    const existingIncludedIds = data.series.filter(item => item.mobile_subscription_free).map(item => item.id);
+    const mergedIds = [...new Set([...existingIncludedIds, ...paidIds])];
+    if (mergedIds.length === existingIncludedIds.length) {
+      toast(
+        isZhTW ? '所有付費／部分付費劇集皆已在手機會員免費片單中。'
+          : isZhCN ? '所有付费／部分付费剧集均已在手机会员免费片单中。'
+            : 'All paid & partially paid series are already included in Mobile Pass.',
+      );
+      return;
+    }
+    setBulkBusy(true);
+    try {
+      await api('/api/admin/mobile-subscription/series', {
+        method: 'PUT',
+        body: JSON.stringify({ series_ids: mergedIds }),
+      });
+      toast(
+        isZhTW ? `已將全部 ${paidIds.length} 部付費／部分付費劇集加入手機會員片單！`
+          : isZhCN ? `已将全部 ${paidIds.length} 部付费／部分付费剧集加入手机会员片单！`
+            : `Added all ${paidIds.length} paid & partially paid series to Mobile Pass!`,
+      );
+      refresh();
+    } catch (caught) {
+      toast((caught as Error).message, true);
+    } finally {
+      setBulkBusy(false);
+    }
+  };
 
   const toggleSeries = async (series: Series) => {
     const nextIncluded = !series.mobile_subscription_free;
@@ -155,17 +215,65 @@ export function MobileSubscriptionAdmin() {
           </div>
         </div>
 
+        <div className="admin-toolbar-row">
+          <div className="admin-filter-pills" role="group" aria-label={isZhTW ? '集數收費篩選' : isZhCN ? '集数收费筛选' : 'Episode pricing filter'}>
+            {(['all', 'paid-or-partial', 'all-free'] as const).map(item => (
+              <button
+                key={item}
+                type="button"
+                className={`button small ${accessFilter === item ? 'primary' : 'secondary'}`}
+                onClick={() => setAccessFilter(item)}
+              >
+                {item === 'all'
+                  ? `${isZhTW ? '全部收費類型' : isZhCN ? '全部收费类型' : 'All Pricing'} (${data.series.length})`
+                  : item === 'paid-or-partial'
+                    ? `${isZhTW ? '付費／部分付費' : isZhCN ? '付费／部分付费' : 'Paid / Partially Paid'} (${pricingStats.paidOrPartial})`
+                    : `${isZhTW ? '全集免費' : isZhCN ? '全集免费' : 'All Free Episodes'} (${pricingStats.allFree})`}
+              </button>
+            ))}
+          </div>
+          <Button
+            type="button"
+            className="button small primary"
+            busy={bulkBusy}
+            disabled={pricingStats.unincludedPaidOrPartial === 0}
+            onClick={addAllPaidOrPartial}
+          >
+            <Crown size={14} aria-hidden="true" />
+            {pricingStats.unincludedPaidOrPartial > 0
+              ? isZhTW
+                ? `一鍵加入全部付費／部分付費劇集 (+${pricingStats.unincludedPaidOrPartial})`
+                : isZhCN
+                  ? `一键加入全部付费／部分付费剧集 (+${pricingStats.unincludedPaidOrPartial})`
+                  : `Add All Paid / Partial to Mobile Pass (+${pricingStats.unincludedPaidOrPartial})`
+              : isZhTW
+                ? '所有付費劇集已全部加入'
+                : isZhCN
+                  ? '所有付费剧集已全部加入'
+                  : 'All Paid / Partial Series Included'}
+          </Button>
+        </div>
+
         {visibleSeries.length ? (
           <div className="mobile-sub-series-list">
             {visibleSeries.map(series => {
               const included = !!series.mobile_subscription_free;
+              const allFree = isAllFreeSeries(series);
+              const freeCount = series.free_episode_count ?? series.free_episodes ?? 0;
+              const paidCount = Math.max(0, series.episode_count - freeCount);
+              const pricingLabel = allFree
+                ? (isZhTW ? '全集免費' : isZhCN ? '全集免费' : 'All Free')
+                : freeCount > 0
+                  ? (isZhTW ? `部分付費（${freeCount} 免費 / ${paidCount} 付費）` : isZhCN ? `部分付费（${freeCount} 免费 / ${paidCount} 付费）` : `Partially Paid (${freeCount} free · ${paidCount} paid)`)
+                  : (isZhTW ? `全集付費（${paidCount} 集）` : isZhCN ? `全集付费（${paidCount} 集）` : `All Paid (${paidCount} eps)`);
               return (
                 <div className={`mobile-sub-series-row ${included ? 'is-included' : ''}`} key={series.id}>
                   <CoverThumbnail src={series.cover} alt={series.title} loading="lazy" />
                   <div className="mobile-sub-series-meta">
                     <strong>{series.title}</strong>
                     <small className="muted">
-                      {series.creator_name} · {series.episode_count} eps · US${(series.price_cents / 100).toFixed(2)}/ep · {series.views} views
+                      {series.creator_name} · {series.episode_count} eps · {pricingLabel}
+                      {!allFree ? ` · US$${(series.price_cents / 100).toFixed(2)}/ep` : ''} · {series.views} views
                     </small>
                   </div>
                   <Button
